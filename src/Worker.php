@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use CronTask;
@@ -48,9 +50,11 @@ final class Worker
     private static function publish(Repository $repository, array $row): bool
     {
         $isRetry = $row['state'] === 'retry_wait';
-        if (!Policy::isDue($row) || !$repository->transition($row, 'processing', [
+        if (
+            !Policy::isDue($row) || !$repository->transition($row, 'processing', [
             'attempts' => (int)$row['attempts'] + 1, 'reason' => '',
-        ], 0, 'claimed')) {
+            ], 0, 'claimed')
+        ) {
             return false;
         }
         $row['state'] = 'processing';
@@ -126,13 +130,15 @@ final class Worker
             });
 
             $kind = $row['kind'] ?? 'followup';
-            if (!$repository->transitionInTransaction($row, 'published', [
+            if (
+                !$repository->transitionInTransaction($row, 'published', [
                 'native_id' => $id,
                 'followup_id' => $kind === 'followup' ? $id : null,
                 'published_utc' => Policy::now(),
                 'body' => '',
                 'reason' => '',
-            ], 0, 'published')) {
+                ], 0, 'published')
+            ) {
                 throw new RuntimeException('Claim lost.');
             }
             $commitStarted = true;
@@ -192,7 +198,7 @@ final class Worker
     private static function expired(array $row, int $maxDays): bool
     {
         $created = new DateTimeImmutable((string)$row['created_utc'], new DateTimeZone('UTC'));
-        $expires = $created->modify('+'.max(1, $maxDays).' days')->format('Y-m-d H:i:s');
+        $expires = $created->modify('+' . max(1, $maxDays) . ' days')->format('Y-m-d H:i:s');
         return $expires < Policy::now();
     }
 }

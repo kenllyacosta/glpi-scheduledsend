@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use Calendar;
@@ -34,7 +36,7 @@ final class EntitySettings
         if ($DB->tableExists(self::TABLE)) {
             return true;
         }
-        return $DB->doQuery('CREATE TABLE IF NOT EXISTS `'.self::TABLE.'` (
+        return $DB->doQuery('CREATE TABLE IF NOT EXISTS `' . self::TABLE . '` (
             `entities_id` int unsigned NOT NULL,
             `enabled` tinyint unsigned NOT NULL DEFAULT 1,
             `attachments_enabled` tinyint unsigned NOT NULL DEFAULT 0,
@@ -89,8 +91,10 @@ final class EntitySettings
 
     public static function canManage(int $entityId): bool
     {
-        if ($entityId < 0 || !Access::admin() || !Access::allowed(READ | self::MANAGE)
-            || !Session::haveAccessToEntity($entityId)) {
+        if (
+            $entityId < 0 || !Access::admin() || !Access::allowed(READ | self::MANAGE)
+            || !Session::haveAccessToEntity($entityId)
+        ) {
             return false;
         }
         $entity = new Entity();

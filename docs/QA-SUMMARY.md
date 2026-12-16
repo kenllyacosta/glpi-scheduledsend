@@ -1,6 +1,6 @@
 # QA summary — 0.9.0-rc.1
 
-Scope: GLPI 12.0.3 / PHP 8.3 / MariaDB 10.11, isolated ASOTECH lab; summarized from operator-supplied execution logs, not independently rerun in the packaging workspace. Runtime SHA-256 manifest binds the package to the tested PHP and Twig files. Runtime not changed for distribution.
+Scope: GLPI 12.0.3 / PHP 8.3 / MariaDB 10.11, isolated ASOTECH lab; summarized from operator-supplied execution logs, not independently rerun in the packaging workspace. The original laboratory bytes are recorded in `QA-RUNTIME-BASELINE.sha256`. The CI repair may derive formatted PHP with the same non-whitespace token stream; `RUNTIME-SHA256SUMS` binds the current package. Verify the formatter evidence and rerun targeted laboratory regression on the final archive before production. The original QA evidence is historical, not a claim that reformatted bytes were already tested.
 
 | Area | Evidence and disposition |
 |---|---|

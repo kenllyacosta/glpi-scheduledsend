@@ -1,6 +1,9 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 declare(strict_types=1);
+
 namespace GlpiPlugin\Scheduledsend;
 
 use RuntimeException;
@@ -23,8 +26,10 @@ final class ClamavScanner
 
     public static function assertClean(string $bytes): void
     {
-        if (strlen($bytes) < 1 || strlen($bytes) > Attachments::MAX_FILE_BYTES
-            || !self::available()) {
+        if (
+            strlen($bytes) < 1 || strlen($bytes) > Attachments::MAX_FILE_BYTES
+            || !self::available()
+        ) {
             throw new RuntimeException('Attachment scanner unavailable.');
         }
         $stream = @stream_socket_client(self::SOCKET, $errno, $errstr, 3, STREAM_CLIENT_CONNECT);

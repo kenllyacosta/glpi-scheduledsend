@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend\Controller;
 
 use Glpi\Controller\AbstractController;
@@ -26,6 +28,6 @@ final class SettingsController extends AbstractController
         } catch (\Throwable) {
             Session::addMessageAfterRedirect(ReleaseLabels::get('Settings rejected. Check values and permissions.'), false, ERROR);
         }
-        return new RedirectResponse($CFG_GLPI['root_doc'].'/front/entity.form.php?id='.$entity, 303);
+        return new RedirectResponse($CFG_GLPI['root_doc'] . '/front/entity.form.php?id=' . $entity, 303);
     }
 }

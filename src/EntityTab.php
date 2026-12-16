@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use CommonDBTM;
@@ -10,8 +12,14 @@ use Glpi\Application\View\TemplateRenderer;
 final class EntityTab extends CommonDBTM
 {
     public static string $rightname = Access::RIGHT;
-    public static function canView(): bool { return Access::admin() && Access::allowed(READ | EntitySettings::MANAGE); }
-    public static function getTypeName($nb = 0) { return I18n::t('Scheduled sends'); }
+    public static function canView(): bool
+    {
+        return Access::admin() && Access::allowed(READ | EntitySettings::MANAGE);
+    }
+    public static function getTypeName($nb = 0)
+    {
+        return I18n::t('Scheduled sends');
+    }
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         return $item instanceof Entity && !$withtemplate && EntitySettings::canManage($item->getID())
@@ -27,7 +35,7 @@ final class EntityTab extends CommonDBTM
             'entity_id' => (int)$item->getID(),
             'settings' => EntitySettings::forEntity($item->getID()),
             'token' => Forms::token(),
-            'action_url' => $CFG_GLPI['root_doc'].'/plugins/scheduledsend/settings',
+            'action_url' => $CFG_GLPI['root_doc'] . '/plugins/scheduledsend/settings',
             'labels' => ReleaseLabels::settings(),
         ]);
         return true;

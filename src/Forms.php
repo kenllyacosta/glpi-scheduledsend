@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use DateTimeZone;
@@ -25,14 +27,14 @@ final class Forms
 
     public static function hidden(string $name, mixed $value): string
     {
-        return '<input type="hidden" name="'.self::e($name).'" value="'.self::e($value).'">';
+        return '<input type="hidden" name="' . self::e($name) . '" value="' . self::e($value) . '">';
     }
 
     public static function open(string $action): string
     {
-        return '<form method="post" action="'.self::e(self::url()).'">'
-            .self::hidden('action', $action)
-            .self::hidden('ss_token', self::token());
+        return '<form method="post" action="' . self::e(self::url()) . '">'
+            . self::hidden('action', $action)
+            . self::hidden('ss_token', self::token());
     }
 
     public static function verify(): bool
@@ -80,7 +82,9 @@ final class Forms
             throw new InvalidArgumentException('Invalid preset.');
         }
         if ($preset === 'business') {
-            if ($ticket === null) { throw new InvalidArgumentException('No ticket context.'); }
+            if ($ticket === null) {
+                throw new InvalidArgumentException('No ticket context.');
+            }
             return CalendarSchedule::due($preset, $zone, $ticket, null);
         }
         return Policy::due($preset === 'custom' ? $custom : $preset, null, $zone);
@@ -91,7 +95,7 @@ final class Forms
         // GLPI 12.0.3 CommonGLPI::addStandardTab builds the
         // key ClassName . '$' . tab index (default 1). Ajax selects the
         // native Session::getActiveTab() value for the item type.
-        \Session::setActiveTab(\Ticket::class, $tab.'$1');
+        \Session::setActiveTab(\Ticket::class, $tab . '$1');
         return \Ticket::getFormURLWithID($id);
     }
 

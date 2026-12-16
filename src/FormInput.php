@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use InvalidArgumentException;
@@ -47,8 +49,10 @@ final class FormInput
         if (!in_array($this->values['kind'], ['followup', 'task', 'solution'], true)) {
             $this->errors['kind'] = 'Choose a valid content type.';
         }
-        if (!in_array($this->values['private'], ['0', '1'], true)
-            || ($this->values['kind'] === 'solution' && $this->values['private'] !== '0')) {
+        if (
+            !in_array($this->values['private'], ['0', '1'], true)
+            || ($this->values['kind'] === 'solution' && $this->values['private'] !== '0')
+        ) {
             $this->errors['private'] = 'Choose visibility; solutions must be public.';
         }
         if (!in_array($this->values['change_policy'], ['suspend','cancel','publish'], true)) {
@@ -112,19 +116,30 @@ final class FormInput
     private static function bounded(array $post, string $name, string $default): string
     {
         // Distinguish omitted legacy defaults from invalid/multi-valued fields.
-        if (!array_key_exists($name, $post)) { return $default; }
+        if (!array_key_exists($name, $post)) {
+            return $default;
+        }
         return is_string($post[$name]) && strlen($post[$name]) <= 64 && preg_match('//u', $post[$name]) === 1
             && !str_contains($post[$name], "\0") ? $post[$name] : '';
     }
 
     private static function integerIn(string $value, int $minimum, int $maximum): bool
     {
-        return filter_var($value, FILTER_VALIDATE_INT, ['options'=>['min_range'=>$minimum,'max_range'=>$maximum]]) !== false;
+        return filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $minimum,'max_range' => $maximum]]) !== false;
     }
 
-    public function errors(): array { return $this->errors; }
-    public function values(): array { return $this->values; }
-    public function fieldError(string $field, string $message): void { $this->errors[$field] = $message; }
+    public function errors(): array
+    {
+        return $this->errors;
+    }
+    public function values(): array
+    {
+        return $this->values;
+    }
+    public function fieldError(string $field, string $message): void
+    {
+        $this->errors[$field] = $message;
+    }
 
     public function fields(): array
     {

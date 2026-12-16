@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 /**
@@ -19,7 +21,9 @@ final class Drafts
 
     public static function store(array $scope, string $action, ?array $row, array $values, array $errors): void
     {
-        if (!in_array($action, ['create', 'edit'], true)) { return; }
+        if (!in_array($action, ['create', 'edit'], true)) {
+            return;
+        }
         // Only FormInput::values() may supply values; these have field-specific size
         // limits and already-sanitized HTML. Keep just one draft to bound session size.
         $_SESSION[self::KEY] = [
@@ -35,8 +39,10 @@ final class Drafts
         $draft = $_SESSION[self::KEY] ?? null;
         // A switch of user/profile/entity (or ticket) must never leak the old draft.
         unset($_SESSION[self::KEY]);
-        if (!is_array($draft) || ($draft['scope'] ?? null) !== $scope
-            || !is_int($draft['time'] ?? null) || $draft['time'] < time() - self::TTL) {
+        if (
+            !is_array($draft) || ($draft['scope'] ?? null) !== $scope
+            || !is_int($draft['time'] ?? null) || $draft['time'] < time() - self::TTL
+        ) {
             return null;
         }
         return $draft;
@@ -67,7 +73,9 @@ final class Drafts
     private static function validNonces(): array
     {
         $entries = $_SESSION[self::NONCES] ?? [];
-        if (!is_array($entries)) { return []; }
+        if (!is_array($entries)) {
+            return [];
+        }
         return array_filter($entries, static fn ($entry): bool => is_array($entry)
             && is_int($entry['time'] ?? null) && $entry['time'] >= time() - self::TTL);
     }

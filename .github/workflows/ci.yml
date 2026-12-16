@@ -16,7 +16,9 @@ jobs:
           extensions: dom, libxml, mysqli, fileinfo, mbstring
           coverage: none
       - name: PHP syntax
-        run: find src tests -name '*.php' -type f -print0 | xargs -0 -n1 php -l && php -l setup.php && php -l hook.php
+        run: find src tests tools -name '*.php' -type f -print0 | xargs -0 -n1 php -l && php -l setup.php && php -l hook.php
+      - name: Verify runtime manifest
+        run: sha256sum -c RUNTIME-SHA256SUMS
       - name: Composer dev tools and audit
         run: composer validate --no-check-publish && composer install --no-interaction --prefer-dist && composer audit
       - name: Business policy and isolated helper tests
@@ -34,19 +36,19 @@ jobs:
           extensions: dom, libxml, mysqli, fileinfo, mbstring, xml, curl, gd, intl, zip, bz2, sodium
           coverage: none
       - run: composer install --no-interaction --prefer-dist
-      - name: PHP CodeSniffer (release gate)
-        run: composer style
       - name: Obtain exact GLPI source for static class discovery
-        if: always()
         run: |
           git clone --depth 1 --branch 12.0.3 https://github.com/glpi-project/glpi.git "$RUNNER_TEMP/glpi"
-          composer --working-dir="$RUNNER_TEMP/glpi" install --no-dev --no-interaction --prefer-dist
+          composer --working-dir="$RUNNER_TEMP/glpi" install --no-dev --no-interaction --prefer-dist --no-scripts
       - name: PHPStan with GLPI core symbols (release gate)
-        if: always()
+        env:
+          GLPI_ANALYSIS_ROOT: ${{ runner.temp }}/glpi
         run: |
           test -f "$RUNNER_TEMP/glpi/vendor/autoload.php"
-          printf 'parameters:\n    scanDirectories:\n        - %s/glpi/src\n    bootstrapFiles:\n        - %s/glpi/vendor/autoload.php\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/scheduledsend-phpstan.neon"
+          printf 'parameters:\n    scanDirectories:\n        - %s/glpi/src\n    bootstrapFiles:\n        - %s/tools/phpstan-glpi-bootstrap.php\n' "$RUNNER_TEMP" "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/scheduledsend-phpstan.neon"
           vendor/bin/phpstan analyse --level=1 --configuration="$RUNNER_TEMP/scheduledsend-phpstan.neon" src setup.php hook.php --no-progress --memory-limit=1G
+      - name: PHP CodeSniffer (release gate)
+        run: composer style
   package:
     needs: [checks, quality]
     runs-on: ubuntu-latest

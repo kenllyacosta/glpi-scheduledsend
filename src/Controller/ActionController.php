@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend\Controller;
 
 use Glpi\Controller\AbstractController;
@@ -37,7 +39,7 @@ final class ActionController extends AbstractController
         if (!$request->isMethod('POST') || !Plugin::isPluginActive('scheduledsend') || !Forms::verify()) {
             return new Response('Forbidden', 403);
         }
-        $redirect = $CFG_GLPI['root_doc'].'/front/central.php';
+        $redirect = $CFG_GLPI['root_doc'] . '/front/central.php';
         $action = $_POST['action'] ?? '';
         try {
             if ($action === 'profile') {
@@ -46,8 +48,10 @@ final class ActionController extends AbstractController
                 $ticketId = Forms::positive($_POST['ticket'] ?? null);
                 Recovery::ticket($ticketId);
                 $redirect = Forms::ticketUrl($ticketId, RecoveryTab::class);
-                if (Forms::value('confirm') !== '1'
-                    || !Recovery::review($ticketId, Forms::positive($_POST['id'] ?? null), Forms::value('revision'), Forms::value('outcome'), Forms::value('reference'))) {
+                if (
+                    Forms::value('confirm') !== '1'
+                    || !Recovery::review($ticketId, Forms::positive($_POST['id'] ?? null), Forms::value('revision'), Forms::value('outcome'), Forms::value('reference'))
+                ) {
                     throw new RuntimeException('Review refused.');
                 }
                 Session::addMessageAfterRedirect(I18n::t('Review saved.'));
@@ -83,17 +87,23 @@ final class ActionController extends AbstractController
         }
         $rights = 0;
         foreach ([READ, CREATE, UPDATE, DELETE, Access::RECOVER, Reports::VIEW_ALL, Reports::AUDIT, EntitySettings::MANAGE] as $bit) {
-            if (($_POST['right_'.$bit] ?? '') === '1') { $rights |= $bit; }
+            if (($_POST['right_' . $bit] ?? '') === '1') {
+                $rights |= $bit;
+            }
         }
-        if (($rights & READ) === 0) { $rights = 0; }
+        if (($rights & READ) === 0) {
+            $rights = 0;
+        }
         $where = ['profiles_id' => $id, 'name' => Access::RIGHT];
         $saved = count($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => $where]))
             ? $DB->update('glpi_profilerights', ['rights' => $rights], $where)
             : $DB->insert('glpi_profilerights', $where + ['rights' => $rights]);
-        if (!$saved) { throw new RuntimeException('Cannot save profile rights.'); }
+        if (!$saved) {
+            throw new RuntimeException('Cannot save profile rights.');
+        }
         ProfileRight::cleanAllPossibleRights();
         Session::addMessageAfterRedirect(I18n::t('Permissions saved.'));
-        return $CFG_GLPI['root_doc'].'/front/profile.form.php?id='.$id;
+        return $CFG_GLPI['root_doc'] . '/front/profile.form.php?id=' . $id;
     }
 
     private static function schedule(Ticket $ticket, string $action): void
@@ -107,21 +117,27 @@ final class ActionController extends AbstractController
             $row = self::findOwn($repo, $ticket);
         }
         if ($action === 'cancel') {
-            if (Forms::value('confirm') !== '1'
+            if (
+                Forms::value('confirm') !== '1'
                 || !in_array($row['state'], ['pending','suspended','retry_wait'], true)
-                || !$repo->transition($row, 'cancelled', ['body' => '', 'attachments' => null, 'next_attempt_utc' => null], Access::user(), 'cancelled')) {
+                || !$repo->transition($row, 'cancelled', ['body' => '', 'attachments' => null, 'next_attempt_utc' => null], Access::user(), 'cancelled')
+            ) {
                 throw new RuntimeException('Cancellation rejected.');
             }
             Session::addMessageAfterRedirect(I18n::t('Scheduled send saved.'));
             return;
         }
         $settings = EntitySettings::forEntity($entity);
-        if (!$settings['enabled']) { throw new RuntimeException('Scheduling disabled.'); }
+        if (!$settings['enabled']) {
+            throw new RuntimeException('Scheduling disabled.');
+        }
         if ($action === 'publish_now') {
             // Never call native add() from HTTP. Mark a fresh pending row due;
             // the same cron checks and claim/lock/idempotency remain authoritative.
-            if (!Access::allowed(CREATE | UPDATE | READ) || Forms::value('confirm') !== '1'
-                || $row['state'] !== 'pending' || (int)$row['attempts'] !== 0) {
+            if (
+                !Access::allowed(CREATE | UPDATE | READ) || Forms::value('confirm') !== '1'
+                || $row['state'] !== 'pending' || (int)$row['attempts'] !== 0
+            ) {
                 throw new RuntimeException('Cannot publish immediately.');
             }
             Access::publication($ticket, $row);
@@ -150,7 +166,9 @@ final class ActionController extends AbstractController
             if ($action === 'create') {
                 try {
                     $files = $_FILES['attachments'] ?? [];
-                    if (!is_array($files)) { throw new RuntimeException('Invalid upload.'); }
+                    if (!is_array($files)) {
+                        throw new RuntimeException('Invalid upload.');
+                    }
                     $attachments = Attachments::capture($files, $entity, (bool)$fields['is_private']);
                 } catch (\Throwable) {
                     // Capture happens before any message is created; no upload payload in session.
@@ -187,10 +205,12 @@ final class ActionController extends AbstractController
     private static function findOwn(Repository $repo, Ticket $ticket): array
     {
         $row = $repo->find(Forms::positive($_POST['id'] ?? null));
-        if (!$row || !Access::canReadRow($row) || (int)$row['users_id'] !== Access::user()
+        if (
+            !$row || !Access::canReadRow($row) || (int)$row['users_id'] !== Access::user()
             || (int)$row['tickets_id'] !== (int)$ticket->getID()
             || (int)$row['entities_id'] !== (int)$ticket->fields['entities_id']
-            || (string)$row['revision'] !== Forms::value('revision')) {
+            || (string)$row['revision'] !== Forms::value('revision')
+        ) {
             throw new RuntimeException('Forbidden or outdated');
         }
         return $row;

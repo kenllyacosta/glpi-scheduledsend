@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use CommonGLPI;
@@ -38,7 +40,8 @@ final class ProfileTab extends CommonDBTM
         }
         $rights = Access::rights($item->getID());
         $entries = [];
-        foreach ([
+        foreach (
+            [
             READ => 'Read own sends',
             CREATE => 'Schedule sends',
             UPDATE => 'Edit and reschedule own sends',
@@ -47,7 +50,8 @@ final class ProfileTab extends CommonDBTM
             Reports::VIEW_ALL => 'View authorized sends of other authors',
             Reports::AUDIT => 'View audit and export',
             EntitySettings::MANAGE => 'Manage entity settings',
-        ] as $bit => $label) {
+            ] as $bit => $label
+        ) {
             $entries[] = ['bit' => $bit, 'label' => ReleaseLabels::get($label), 'checked' => (bool)($rights & $bit)];
         }
         TemplateRenderer::getInstance()->display('@scheduledsend/profile_settings.html.twig', [
@@ -60,7 +64,9 @@ final class ProfileTab extends CommonDBTM
             'not_central' => I18n::t('Only central-interface profiles are supported.'),
             'save' => I18n::t('Save permissions'),
         ]);
-        if ($item->fields['interface'] !== 'central') { return true; }
+        if ($item->fields['interface'] !== 'central') {
+            return true;
+        }
 
         CronHealth::render();
         Recovery::renderOverview();

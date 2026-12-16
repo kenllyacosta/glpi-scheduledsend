@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use CalendarSegment;
@@ -44,7 +46,7 @@ final class CalendarSchedule
     {
         $limit = max(1, min(365, $limit));
         for ($n = 1; $n <= $limit; ++$n) {
-            $day = $now->modify('+'.$n.' days')->setTime(0, 0);
+            $day = $now->modify('+' . $n . ' days')->setTime(0, 0);
             $weekday = (int)$day->format('w');
             if ($holiday($day)) {
                 continue;
@@ -58,7 +60,7 @@ final class CalendarSchedule
                 continue;
             }
             try {
-                return Policy::due($day->format('Y-m-d').'T'.substr($start, 0, 5), $now, $now->getTimezone()->getName());
+                return Policy::due($day->format('Y-m-d') . 'T' . substr($start, 0, 5), $now, $now->getTimezone()->getName());
             } catch (InvalidArgumentException) {
                 continue;
             }
