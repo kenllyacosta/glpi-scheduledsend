@@ -26,7 +26,9 @@
       "@php tests/calendar-settings.php",
       "@php tests/attachments-rc.php",
       "@php tests/reports-rc.php",
-      "@php tests/install-defaults.php"
+      "@php tests/install-defaults.php",
+      "@php tests/approvals.php",
+      "@php tests/mentions.php"
     ],
     "style": "@php tools/check-style.php"
   }

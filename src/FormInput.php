@@ -24,6 +24,8 @@ final class FormInput
             'kind' => $row !== null ? (string)($row['kind'] ?? 'followup') : self::bounded($post, 'kind', 'followup'),
             'private' => $row !== null ? (string)$row['is_private'] : self::bounded($post, 'private', ''),
             'task_duration' => self::bounded($post, 'task_duration', '0'),
+            'approval_approver_id' => $row !== null ? (string)($row['approval_approver_id'] ?? 0)
+                : self::bounded($post, 'approval_approver_id', '0'),
             'change_policy' => self::bounded($post, 'change_policy', (string)$settings['change_policy']),
             'max_retries' => self::bounded($post, 'max_retries', '0'),
             'retry_delay' => self::bounded($post, 'retry_delay', (string)$settings['retry_delay']),
@@ -46,14 +48,14 @@ final class FormInput
             }
         }
         // Validate options independently from date/body so the user sees all errors.
-        if (!in_array($this->values['kind'], ['followup', 'task', 'solution'], true)) {
+        if (!in_array($this->values['kind'], ['followup', 'task', 'solution', 'approval'], true)) {
             $this->errors['kind'] = 'Choose a valid content type.';
         }
         if (
             !in_array($this->values['private'], ['0', '1'], true)
-            || ($this->values['kind'] === 'solution' && $this->values['private'] !== '0')
+            || (in_array($this->values['kind'], ['solution', 'approval'], true) && $this->values['private'] !== '0')
         ) {
-            $this->errors['private'] = 'Choose visibility; solutions must be public.';
+            $this->errors['private'] = 'Choose visibility; solutions and approval requests must be public.';
         }
         if (!in_array($this->values['change_policy'], ['suspend','cancel','publish'], true)) {
             $this->errors['change_policy'] = 'Choose a valid ticket-change policy.';
@@ -63,17 +65,23 @@ final class FormInput
         } elseif (!self::integerIn($this->values['task_duration'], 0, 86400)) {
             $this->errors['task_duration'] = 'Task duration must be between 0 and 86400 seconds.';
         }
+        if ($this->values['kind'] !== 'approval') {
+            $this->values['approval_approver_id'] = '0';
+        } elseif (!self::integerIn($this->values['approval_approver_id'], 1, 4294967295)) {
+            $this->errors['approval_approver_id'] = 'Choose one eligible approver.';
+        }
         if (!self::integerIn($this->values['max_retries'], 0, (int)$settings['retry_limit'])) {
             $this->errors['max_retries'] = 'Retry count exceeds the entity limit.';
         }
         if (!self::integerIn($this->values['retry_delay'], (int)$settings['retry_delay'], 3600)) {
             $this->errors['retry_delay'] = 'Choose a valid retry delay.';
         }
-        if (!array_intersect_key($this->errors, array_flip(['kind','private','task_duration','change_policy','max_retries','retry_delay']))) {
+        if (!array_intersect_key($this->errors, array_flip(['kind','private','task_duration','approval_approver_id','change_policy','max_retries','retry_delay']))) {
             try {
                 $this->options = Policy::scheduleOptions([
                     'kind' => $this->values['kind'], 'is_private' => $this->values['private'],
-                    'task_duration' => $this->values['task_duration'], 'change_policy' => $this->values['change_policy'],
+                    'task_duration' => $this->values['task_duration'], 'approval_approver_id' => $this->values['approval_approver_id'],
+                    'change_policy' => $this->values['change_policy'],
                     'max_retries' => $this->values['max_retries'], 'retry_delay' => $this->values['retry_delay'],
                 ]);
             } catch (InvalidArgumentException) {

@@ -16,6 +16,8 @@ use ProfileRight;
 use Ticket;
 use RuntimeException;
 use GlpiPlugin\Scheduledsend\Access;
+use GlpiPlugin\Scheduledsend\Content;
+use GlpiPlugin\Scheduledsend\Mentions;
 use GlpiPlugin\Scheduledsend\Attachments;
 use GlpiPlugin\Scheduledsend\Drafts;
 use GlpiPlugin\Scheduledsend\EntitySettings;
@@ -158,18 +160,43 @@ final class ActionController extends AbstractController
         $input = new FormInput($_POST, $row, $settings);
         $input->checkDate($ticket, $settings);
         $attachments = null;
+        $fields = [];
         if (!$input->errors()) {
             $fields = $input->fields();
-            // Validate native creation rights for every supported kind.
-            // A denied native operation must not persist either a payload or a draft.
-            Access::publication($ticket, $fields);
+            // Provide an actionable recipient-field error; never persist a denied native operation.
+            if (
+                $fields['kind'] === 'approval' && Access::canRequestApproval($ticket)
+                && !Access::approvalRecipientAllowed($ticket, $fields['approval_approver_id'])
+            ) {
+                $input->fieldError('approval_approver_id', 'Choose one eligible approver.');
+            } else {
+                Access::publication($ticket, $fields);
+                try {
+                    // Normalize mentions and validate the native actor constraints before any payload is stored.
+                    $fields['body'] = base64_encode(Mentions::assertEligible(
+                        $ticket,
+                        Content::render($fields),
+                        $fields['kind'],
+                        (bool)$fields['is_private']
+                    ));
+                } catch (\InvalidArgumentException | RuntimeException) {
+                    $input->fieldError('body', 'Mention not allowed. Select eligible recipients again.');
+                }
+            }
+        }
+        if (!$input->errors()) {
             if ($action === 'create') {
                 try {
                     $files = $_FILES['attachments'] ?? [];
                     if (!is_array($files)) {
                         throw new RuntimeException('Invalid upload.');
                     }
-                    $attachments = Attachments::capture($files, $entity, (bool)$fields['is_private']);
+                    // Approval attachments are not supported until native attachment/notification QA.
+                    $attachments = Attachments::capture(
+                        $files,
+                        $entity,
+                        (bool)$fields['is_private'] || $fields['kind'] === 'approval'
+                    );
                 } catch (\Throwable) {
                     // Capture happens before any message is created; no upload payload in session.
                     $input->fieldError('attachments', 'Attachments were rejected. Check visibility, file type, size and scanner availability.');
@@ -180,12 +207,21 @@ final class ActionController extends AbstractController
             }
         }
         if ($input->errors()) {
-            Drafts::store($scope, $action, $row, $input->values(), $input->errors());
+            // Never restore unverified native mention markers into the editor through a failed draft.
+            $values = $input->values();
+            if ($values['body'] !== '' && Content::mentions($values['body']) !== []) {
+                $values['body'] = Content::withoutMentions($values['body']);
+                $input->fieldError('mentions', 'Mention not allowed. Select eligible recipients again.');
+            }
+            Drafts::store($scope, $action, $row, $values, $input->errors());
             Session::addMessageAfterRedirect(I18n::t('Check the highlighted fields. Select attachments again if needed.'), false, ERROR);
             return;
         }
 
-        $fields = $input->fields() + [
+        if ($fields === []) {
+            throw new RuntimeException('Missing validated fields.');
+        }
+        $fields += [
             'profiles_id' => Access::profile(),
             'ticket_date_mod' => (string)$ticket->fields['date_mod'],
             'last_followup_id' => $repo->lastFollowup($ticketId),
@@ -206,7 +242,7 @@ final class ActionController extends AbstractController
     {
         $row = $repo->find(Forms::positive($_POST['id'] ?? null));
         if (
-            !$row || !Access::canReadRow($row) || (int)$row['users_id'] !== Access::user()
+            !$row || !Access::canReadRow($row, $ticket) || (int)$row['users_id'] !== Access::user()
             || (int)$row['tickets_id'] !== (int)$ticket->getID()
             || (int)$row['entities_id'] !== (int)$ticket->fields['entities_id']
             || (string)$row['revision'] !== Forms::value('revision')

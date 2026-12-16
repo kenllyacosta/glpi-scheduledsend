@@ -86,6 +86,25 @@ $edited = new FormInput(array_replace($valid, ['kind'=>'followup','private'=>'1'
 $edited->checkDate(new Ticket(), $settings);
 formCheck(!$edited->errors() && $edited->fields()['kind'] === 'solution' && $edited->fields()['is_private'] === 0, 'tampered edit kind/visibility ignored and preserved');
 
+$approval = new FormInput(array_replace($valid, ['kind'=>'approval','private'=>'0','approval_approver_id'=>'84']), null, $settings);
+$approval->checkDate(new Ticket(), $settings);
+formCheck(!$approval->errors() && $approval->fields()['approval_approver_id'] === 84, 'approval target normalized');
+$approval = new FormInput(array_replace($valid, ['kind'=>'approval','private'=>'0']), null, $settings);
+formCheck(isset($approval->errors()['approval_approver_id']), 'approval recipient required');
+$approval = new FormInput(array_replace($valid, ['kind'=>'approval','private'=>'1','approval_approver_id'=>'84']), null, $settings);
+formCheck(isset($approval->errors()['private']), 'private approval prohibited');
+$approval = new FormInput(array_replace($valid, ['kind'=>'approval','private'=>'0','approval_approver_id'=>['84']]), null, $settings);
+formCheck(isset($approval->errors()['approval_approver_id']), 'approval array recipient rejected');
+$approval = new FormInput(array_replace($valid, ['kind'=>'approval','private'=>'0','approval_approver_id'=>'84','change_policy'=>'publish']), null, $settings);
+formCheck($approval->errors() !== [], 'approval cannot ignore ticket changes');
+$approval = new FormInput(array_replace($valid, ['kind'=>'followup','private'=>'1','approval_approver_id'=>'999']), [
+    'kind'=>'approval','is_private'=>0,'approval_approver_id'=>84,
+], $settings);
+$approval->checkDate(new Ticket(), $settings);
+formCheck(!$approval->errors() && $approval->fields()['kind'] === 'approval'
+    && $approval->fields()['approval_approver_id'] === 84 && $approval->fields()['is_private'] === 0,
+    'approval identity and recipient immutable on edit');
+
 $input = new FormInput(array_replace($valid, ['preset'=>'tomorrow']), null, array_replace($settings,['max_pending_days'=>1]));
 formCheck($input->errors() === [], 'horizon validation deferred to date calculation');
 

@@ -46,13 +46,19 @@ final class RecoveryTab extends CommonDBTM
         CronHealth::render();
         $rows = [];
         foreach ((new Repository())->interrupted($ticket->getID(), (int)$ticket->fields['entities_id']) as $row) {
-            if (!Access::canReadRow($row)) {
+            if (!Access::canReadRow($row, $ticket)) {
                 continue;
             }
             // Only render explicitly authorized metadata, never retained body/attachments.
             $rows[] = [
                 'id' => (int)$row['id'], 'revision' => (int)$row['revision'],
                 'state' => $row['state'], 'state_text' => I18n::state($row['state']),
+                'kind_text' => I18n::t(match ($row['kind'] ?? 'followup') {
+                    'task' => 'Task',
+                    'solution' => 'Solution',
+                    'approval' => 'Approval request',
+                    default => 'Follow-up',
+                }),
                 'author' => (int)$row['users_id'], 'attempts' => (int)$row['attempts'],
                 'updated' => $row['updated_utc'], 'reason' => I18n::reason($row['reason']),
                 'reviewed_by' => $row['reviewed_by'], 'reviewed_utc' => $row['reviewed_utc'],

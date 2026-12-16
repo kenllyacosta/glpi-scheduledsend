@@ -43,7 +43,7 @@ final class Recovery
             } catch (\Throwable) {
                 continue;
             }
-            if ((int)$ticket->fields['entities_id'] !== (int)$row['entities_id'] || !Access::canReadRow($row)) {
+            if ((int)$ticket->fields['entities_id'] !== (int)$row['entities_id'] || !Access::canReadRow($row, $ticket)) {
                 continue;
             }
             $rows[] = [
@@ -69,7 +69,7 @@ final class Recovery
             $ticket = self::ticket($ticketId);
             $row = $repository->find($id);
             if (
-                !$row || !Access::canReadRow($row) || (int)$row['tickets_id'] !== $ticketId
+                !$row || !Access::canReadRow($row, $ticket) || (int)$row['tickets_id'] !== $ticketId
                 || (int)$row['entities_id'] !== (int)$ticket->fields['entities_id']
                 || (string)$row['revision'] !== $revision || !in_array($row['state'], ['processing', 'failed'], true)
             ) {
@@ -96,13 +96,18 @@ final class Recovery
                 ) {
                     throw new RuntimeException('Invalid publication reference.');
                 }
-                $correctParent = $kind === 'task'
+                $correctParent = in_array($kind, ['task', 'approval'], true)
                     ? (int)$native->fields['tickets_id'] === $ticketId
                     : $native->fields['itemtype'] === Ticket::class && (int)$native->fields['items_id'] === $ticketId;
-                $correctVisibility = $kind === 'solution'
+                $correctVisibility = in_array($kind, ['solution', 'approval'], true)
                     ? !(bool)$row['is_private']
                     : (int)$native->fields['is_private'] === (int)$row['is_private'];
-                if (!$correctParent || !$correctVisibility) {
+                $correctApprover = $kind !== 'approval' || (
+                    (int)($row['approval_approver_id'] ?? 0) > 0
+                    && $native->fields['itemtype_target'] === \User::class
+                    && (int)$native->fields['items_id_target'] === (int)$row['approval_approver_id']
+                );
+                if (!$correctParent || !$correctVisibility || !$correctApprover) {
                     throw new RuntimeException('Invalid publication reference.');
                 }
             } elseif ($reference !== '') {

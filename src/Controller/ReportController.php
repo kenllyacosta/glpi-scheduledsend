@@ -58,6 +58,7 @@ final class ReportController extends AbstractController
                 'followup' => $labels['Follow-up'],
                 'task' => $labels['Task'],
                 'solution' => $labels['Solution'],
+                'approval' => $labels['Approval request'],
             ];
             $stateLabels = array_combine(ReportFilter::STATES, array_map(static fn($state) => $state === 'retry_wait' ? $labels['Waiting for retry'] : I18n::state($state), ReportFilter::STATES));
             if (!$audit) {

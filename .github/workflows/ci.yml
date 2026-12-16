@@ -31,7 +31,8 @@ jobs:
       - name: Shell syntax
         run: |
           for f in tools/*.sh; do bash -n "$f"; done
-          python3 -m py_compile tools/validate-package.py
+          python3 -m py_compile tools/validate-package.py tools/check-catalog.py
+          python3 tools/check-catalog.py
   quality:
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +56,10 @@ jobs:
           test -f "$RUNNER_TEMP/glpi/vendor/autoload.php"
           printf 'parameters:\n    scanDirectories:\n        - %s/glpi/src\n    bootstrapFiles:\n        - %s/tools/phpstan-glpi-bootstrap.php\n' "$RUNNER_TEMP" "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/scheduledsend-phpstan.neon"
           vendor/bin/phpstan analyse --level=1 --configuration="$RUNNER_TEMP/scheduledsend-phpstan.neon" src setup.php hook.php --no-progress --memory-limit=1G
+      - name: Native GLPI contract checks (no database writes)
+        env:
+          GLPI_ANALYSIS_ROOT: ${{ runner.temp }}/glpi
+        run: php tests/native-contract-1.1.php
       - name: PHP CodeSniffer (release gate)
         run: composer style
   package:

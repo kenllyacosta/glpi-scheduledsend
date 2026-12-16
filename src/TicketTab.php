@@ -53,8 +53,9 @@ final class TicketTab extends CommonDBTM
         $scope = Drafts::scope($ticketId, $entity, Access::user(), Access::profile());
         $draft = Drafts::pull($scope);
         $canCreate = $settings['enabled'] && Access::allowed(CREATE);
+        $canRequestApproval = $canCreate && Access::canRequestApproval($ticket);
         $create = [
-            'kind' => 'followup', 'private' => '1', 'task_duration' => '0',
+            'kind' => 'followup', 'private' => '1', 'task_duration' => '0', 'approval_approver_id' => '0',
             'change_policy' => $settings['change_policy'], 'max_retries' => '0',
             'retry_delay' => (string)$settings['retry_delay'], 'preset' => 'custom',
             'zone' => Policy::ZONE, 'due' => '', 'body' => '',
@@ -64,12 +65,25 @@ final class TicketTab extends CommonDBTM
             $create = array_replace($create, $draft['values']);
             $createErrors = self::translatedErrors($draft['errors']);
         }
+        // Do not let a forged or stale draft ID prepopulate the native dropdown with an inaccessible user's name.
+        try {
+            if (
+                (int)$create['approval_approver_id'] !== 0
+                && (!$canRequestApproval || !Access::approvalRecipientAllowed($ticket, (int)$create['approval_approver_id']))
+            ) {
+                $create['approval_approver_id'] = '0';
+                $createErrors['approval_approver_id'] = I18n::t('Choose one eligible approver.');
+            }
+        } catch (\Throwable) {
+            $create['approval_approver_id'] = '0';
+            $createErrors['approval_approver_id'] = I18n::t('Choose one eligible approver.');
+        }
 
         $repo = new Repository();
         $rows = [];
         foreach ($repo->listOwn($ticketId, $entity, Access::user()) as $row) {
-            if (Access::canReadRow($row)) {
-                $rows[] = self::viewRow($row, $settings, $draft);
+            if (Access::canReadRow($row, $ticket)) {
+                $rows[] = self::viewRow($ticket, $row, $settings, $draft);
             }
         }
 
@@ -81,15 +95,22 @@ final class TicketTab extends CommonDBTM
             'No scheduled sends to display.', 'Scheduled', 'Publication time',
             'Attempts', 'Published item ID', 'Edit and reschedule', 'Save changes',
             'Cancel send', 'Confirm cancellation', 'Content type', 'Follow-up', 'Task', 'Solution',
+            'Approval request', 'Approver', 'Approver ID',
             'Task duration (seconds)', 'Ticket changes', 'Suspend if changed', 'Cancel if changed',
             'Publish if still eligible', 'Safe retries', 'Retry delay (seconds)', 'Retry scheduled',
             'Next retry', 'Publish on next cron', 'Confirm immediate publication',
             'The message remains private to its authorized author until publication.',
             'Choose an IANA time zone; the selected zone applies to the date and quick options.',
             'Publication cannot be retried automatically.',
-            'Solutions must be public and cannot ignore ticket changes.',
+            'Solutions and approval requests must be public and cannot ignore ticket changes.',
+            'Solutions and approval requests must be public.',
+            'Cancel and create a new send to change the approver.',
+            'Choose an approver only for approval requests. The current native default approval step is used at publication.',
+            'Approval requests do not support file attachments or mentions.',
+            'Approval visibility follows native GLPI approval permissions.',
             'Retries apply only to proven transient failures before publication.',
             'Embedded images are not supported.',
+            '@mentions are available only in public follow-ups, tasks and solutions, for existing authorized ticket actors.',
             'Attachments are available only for public messages.',
             'Attachments are disabled or the local scanner is unavailable.',
             'Up to 2 files, 2 MB total; PDF, text, PNG or JPEG. Files are linked at publication. Email attachments follow native behavior.',
@@ -103,7 +124,11 @@ final class TicketTab extends CommonDBTM
             'token' => Forms::token(),
             'create_nonce' => $canCreate ? Drafts::nonce($scope) : '',
             'ticket' => $ticketId, 'zones' => Forms::zoneChoices(),
+            'entity' => $entity, 'mention_options' => Mentions::options($ticket),
             'can_create' => $canCreate, 'enabled' => $settings['enabled'],
+            'can_request_approval' => $canRequestApproval,
+            'approval_right' => $canRequestApproval ? Access::approvalRecipientRight($ticket) : '',
+            'entity' => $entity,
             'can_attach' => $canCreate && Attachments::available($entity),
             'calendar_enabled' => (int)$settings['calendar_id'] > 0,
             'retry_limit' => $settings['retry_limit'], 'retry_delay' => $settings['retry_delay'],
@@ -119,7 +144,7 @@ final class TicketTab extends CommonDBTM
         return array_map([I18n::class, 't'], $errors);
     }
 
-    private static function viewRow(array $row, array $settings, ?array $draft): array
+    private static function viewRow(Ticket $ticket, array $row, array $settings, ?array $draft): array
     {
         $id = (int)$row['id'];
         $state = (string)$row['state'];
@@ -127,11 +152,21 @@ final class TicketTab extends CommonDBTM
         $canEdit = $settings['enabled'] && $state === 'pending' && (int)$row['attempts'] === 0 && Access::allowed(UPDATE);
         $bodyHtml = '';
         $editorValue = '';
+        $mentionsRemoved = false;
         if (!in_array($state, ['published', 'cancelled', 'reconciled'], true)) {
             try {
                 $bodyHtml = Content::render($row);
+                try {
+                    $bodyHtml = Mentions::assertEligible($ticket, $bodyHtml, (string)($row['kind'] ?? 'followup'), (bool)$row['is_private']);
+                } catch (\Throwable) {
+                    // Do not hand unauthorized IDs to the native editor/mention refresh.
+                    // The author may remove or replace a mention whose recipient is no longer eligible.
+                    $stripped = Content::withoutMentions($bodyHtml);
+                    $mentionsRemoved = $stripped !== $bodyHtml;
+                    $bodyHtml = $stripped;
+                }
                 if ($canEdit) {
-                    $editorValue = Content::editorValue($row);
+                    $editorValue = $bodyHtml;
                 }
             } catch (\Throwable) {
                 $bodyHtml = Forms::e(I18n::t('Message cannot be displayed.'));
@@ -142,6 +177,7 @@ final class TicketTab extends CommonDBTM
         $form = [
             'kind' => $kind, 'private' => (string)$row['is_private'],
             'task_duration' => (string)($row['task_duration'] ?? 0),
+            'approval_approver_id' => (string)($row['approval_approver_id'] ?? 0),
             'change_policy' => (string)($row['change_policy'] ?? 'suspend'),
             'max_retries' => (string)($row['max_retries'] ?? 0),
             'retry_delay' => (string)max((int)$settings['retry_delay'], (int)($row['retry_delay'] ?? 0)),
@@ -157,6 +193,9 @@ final class TicketTab extends CommonDBTM
         ) {
             $form = array_replace($form, $draft['values']);
             $errors = self::translatedErrors($draft['errors']);
+        }
+        if ($mentionsRemoved && $canEdit && !isset($errors['body'])) {
+            $errors['body'] = I18n::t('Mentions are no longer eligible. Select authorized mentions again.');
         }
         $files = [];
         if (in_array($state, ['pending','processing','suspended','failed','retry_wait'], true)) {
@@ -187,7 +226,7 @@ final class TicketTab extends CommonDBTM
             'id' => $id, 'revision' => (int)$row['revision'], 'state' => $state,
             'state_text' => I18n::state($state),
             'kind_text' => I18n::t(match ($kind) {
-            'task' => 'Task', 'solution' => 'Solution', default => 'Follow-up'
+            'task' => 'Task', 'solution' => 'Solution', 'approval' => 'Approval request', default => 'Follow-up'
             }),
             'badge_class' => match ($state) {
                 'published' => 'bg-success text-white', 'cancelled','reconciled' => 'bg-secondary text-white',
@@ -196,6 +235,7 @@ final class TicketTab extends CommonDBTM
             },
             'reason_text' => I18n::reason((string)($row['reason'] ?? '')),
             'private' => (bool)$row['is_private'], 'zone' => $zone,
+            'approver_id' => $kind === 'approval' ? (int)($row['approval_approver_id'] ?? 0) : 0,
             'due_text' => Forms::formatDate((string)$row['due_utc'], $zone),
             'published_text' => Forms::formatDate($row['published_utc'] ?? null, $zone),
             'retry_text' => Forms::formatDate($row['next_attempt_utc'] ?? null, $zone),

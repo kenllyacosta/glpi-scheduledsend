@@ -57,6 +57,7 @@ final class Repository
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_followup_id` int unsigned DEFAULT NULL",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `kind` varchar(16) NOT NULL DEFAULT 'followup'",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `native_id` int unsigned DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `approval_approver_id` int unsigned NOT NULL DEFAULT 0",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `last_native_id` int unsigned NOT NULL DEFAULT 0",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_native_id` int unsigned DEFAULT NULL",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `task_duration` int unsigned NOT NULL DEFAULT 0",
@@ -165,6 +166,7 @@ final class Repository
                 'id','tickets_id','entities_id','users_id','kind','state','is_private','due_utc','published_utc',
                 'next_attempt_utc','schedule_zone','attempts','revision','reason','native_id','followup_id',
                 'body','body_format','change_policy','task_duration','max_retries','retry_delay','attachments_summary',
+                'approval_approver_id',
             ],
             'WHERE' => ['tickets_id' => $ticket, 'entities_id' => $entity, 'users_id' => $user],
             'ORDER' => ['id DESC'], 'LIMIT' => 25, 'START' => $offset,
@@ -204,12 +206,13 @@ final class Repository
     {
         global $DB;
         $where = match ($kind) {
-            'task' => ['tickets_id' => $ticket],
+            'task', 'approval' => ['tickets_id' => $ticket],
             'solution', 'followup' => ['itemtype' => 'Ticket', 'items_id' => $ticket],
             default => throw new RuntimeException('Invalid content type.'),
         };
         $table = match ($kind) {
             'task' => 'glpi_tickettasks',
+            'approval' => 'glpi_ticketvalidations',
             'solution' => 'glpi_itilsolutions',
             'followup' => 'glpi_itilfollowups',
         };
@@ -289,6 +292,12 @@ final class Repository
         if ($row['state'] === 'pending' && $to === 'pending') {
             // A different native message type cannot replace an existing draft.
             if (isset($fields['kind']) && $fields['kind'] !== ($row['kind'] ?? 'followup')) {
+                return false;
+            }
+            if (
+                isset($fields['approval_approver_id'])
+                && (int)$fields['approval_approver_id'] !== (int)($row['approval_approver_id'] ?? 0)
+            ) {
                 return false;
             }
             $fields = array_replace($fields, Policy::scheduleOptions(array_replace($row, $fields)));

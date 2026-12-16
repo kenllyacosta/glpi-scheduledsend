@@ -98,7 +98,7 @@ final class Worker
                 }
                 $kind = $options['kind'];
 
-                // Validate open status, private access, native rights, and duplicate-solution constraints
+                // Validate open status, private access, native rights, approval recipient and solution constraints
                 // before applying any optional policy for changed tickets.
                 $input = Access::publication($ticket, $row);
                 $changed = (string)$ticket->fields['date_mod'] !== (string)$row['ticket_date_mod']
@@ -108,10 +108,11 @@ final class Worker
                     $cancelChanged = $options['change_policy'] === 'cancel';
                     throw new RuntimeException('Ticket changed.');
                 }
-                $input['content'] = Content::render($row);
-                if ($input['content'] === '') {
+                $content = Mentions::assertEligible($ticket, Content::render($row), $kind, (bool)$row['is_private'], true);
+                if ($content === '') {
                     throw new RuntimeException('Empty message.');
                 }
+                $input[$kind === 'approval' ? 'comment_submission' : 'content'] = $content;
                 $prepared = empty($row['attachments']) ? [] : Attachments::prepare($row);
                 $nativeClass = Access::nativeClass($kind);
                 $native = new $nativeClass();

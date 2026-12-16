@@ -5,7 +5,7 @@
     <p class="text-muted">{{ labels['Publication cannot be retried automatically.'] }}</p>
     {% for row in rows %}
         <article class="border rounded p-3 mb-3">
-            <h4>#{{ row.id }} · {{ row.state_text }}</h4>
+            <h4>#{{ row.id }} · {{ row.kind_text }} · {{ row.state_text }}</h4>
             <dl class="row mb-2">
                 <dt class="col-sm-4">{{ labels['Author ID'] }}</dt><dd class="col-sm-8">{{ row.author }}</dd>
                 <dt class="col-sm-4">{{ labels['Attempts'] }}</dt><dd class="col-sm-8">{{ row.attempts }}</dd>

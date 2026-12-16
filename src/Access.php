@@ -9,6 +9,8 @@ use Ticket;
 use ITILFollowup;
 use ITILSolution;
 use TicketTask;
+use TicketValidation;
+use ValidationStep;
 use Planning;
 use Ticket_Ticket;
 use User;
@@ -64,6 +66,7 @@ final class Access
             'followup' => ITILFollowup::class,
             'task' => TicketTask::class,
             'solution' => ITILSolution::class,
+            'approval' => TicketValidation::class,
             default => throw new RuntimeException('Invalid content type.'),
         };
     }
@@ -100,6 +103,7 @@ final class Access
                 'tickets_id' => $ticket->getID(), 'is_private' => (int)$private,
                 'users_id' => self::user(), 'actiontime' => $options['task_duration'], 'state' => Planning::TODO,
             ],
+            'approval' => self::approvalInput($ticket, $options['approval_approver_id']),
             'solution' => [
                 'itemtype' => Ticket::class, 'items_id' => $ticket->getID(), 'users_id' => self::user(),
                 '_disable_auto_assign' => true,
@@ -113,6 +117,98 @@ final class Access
         return $input;
     }
 
+    /** TicketValidation::canCreateItem() has an inherited fallback; require the exact ticket-type right. */
+    public static function canRequestApproval(Ticket $ticket): bool
+    {
+        $right = match ((int)$ticket->fields['type']) {
+            Ticket::INCIDENT_TYPE => TicketValidation::CREATEINCIDENT,
+            Ticket::DEMAND_TYPE => TicketValidation::CREATEREQUEST,
+            default => 0,
+        };
+        return $right !== 0 && Session::haveRight(TicketValidation::$rightname, $right);
+    }
+
+    /** The same right used by GLPI's native ticket approval recipient dropdown. */
+    public static function approvalRecipientRight(Ticket $ticket): string
+    {
+        return match ((int)$ticket->fields['type']) {
+            Ticket::INCIDENT_TYPE => 'validate_incident',
+            Ticket::DEMAND_TYPE => 'validate_request',
+            default => throw new RuntimeException('Invalid ticket type.'),
+        };
+    }
+
+    /**
+     * User::isValidUserForEntity checks active dates, deletion, system user and entity access.
+     * Require a matching VALIDATE grant scoped to that same entity, not a right in another entity.
+     */
+    public static function approvalRecipientAllowed(Ticket $ticket, int $approver): bool
+    {
+        global $DB;
+        $entity = (int)$ticket->fields['entities_id'];
+        $right = match ((int)$ticket->fields['type']) {
+            Ticket::INCIDENT_TYPE => TicketValidation::VALIDATEINCIDENT,
+            Ticket::DEMAND_TYPE => TicketValidation::VALIDATEREQUEST,
+            default => 0,
+        };
+        if (
+            $approver < 1 || $right === 0 || !Session::haveAccessToEntity($entity)
+            || !User::isValidUserForEntity($approver, $entity)
+        ) {
+            return false;
+        }
+        $scope = getEntitiesRestrictCriteria('glpi_profiles_users', '', $entity, true);
+        if (!$scope) {
+            // A missing restriction must never widen the recipient search.
+            return false;
+        }
+
+        return count($DB->request([
+            'FROM' => 'glpi_profiles_users',
+            'SELECT' => ['glpi_profiles_users.id'],
+            'INNER JOIN' => [
+                'glpi_profilerights' => ['ON' => [
+                    'glpi_profiles_users' => 'profiles_id', 'glpi_profilerights' => 'profiles_id',
+                ]],
+            ],
+            'WHERE' => [
+                'glpi_profiles_users.users_id' => $approver,
+                'glpi_profilerights.name' => TicketValidation::$rightname,
+                'glpi_profilerights.rights' => ['&', $right],
+            ] + $scope,
+            'LIMIT' => 1,
+        ])) > 0;
+    }
+
+    private static function approvalInput(Ticket $ticket, int $approver): array
+    {
+        global $DB;
+        if (!self::canRequestApproval($ticket) || !self::approvalRecipientAllowed($ticket, $approver)) {
+            throw new RuntimeException('Approval permission or recipient unavailable.');
+        }
+        if (count($DB->request([
+            'FROM' => TicketValidation::getTable(),
+            'SELECT' => ['id'],
+            'WHERE' => [
+                'tickets_id' => $ticket->getID(), 'itemtype_target' => User::class,
+                'items_id_target' => $approver, 'status' => TicketValidation::WAITING,
+            ],
+            'LIMIT' => 1,
+        ]))) {
+            throw new RuntimeException('An approval request for this user is already waiting.');
+        }
+        // Use the currently configured native default step; never accept template/step or status from POST.
+        $step = ValidationStep::getDefault()->getID();
+        if ($step < 1) {
+            throw new RuntimeException('Default approval step unavailable.');
+        }
+        return [
+            'tickets_id' => $ticket->getID(), 'itemtype_target' => User::class,
+            'items_id_target' => $approver, '_validationsteps_id' => $step,
+            'users_id' => self::user(),
+        ];
+    }
+
     private static function privateAllowed(string $kind): bool
     {
         return match ($kind) {
@@ -123,14 +219,23 @@ final class Access
     }
 
     /** Row visibility is additive to current ticket read and ownership/privileged queue access checks. */
-    public static function canReadRow(array $row): bool
+    public static function canReadRow(array $row, ?Ticket $ticket = null): bool
     {
         $kind = $row['kind'] ?? 'followup';
-        if (!in_array($kind, ['followup', 'task', 'solution'], true)) {
+        if (!in_array($kind, ['followup', 'task', 'solution', 'approval'], true)) {
             return false;
         }
         if ((bool)$row['is_private']) {
             return self::privateAllowed($kind);
+        }
+        // The native validation tab is restricted beyond global canView() for validate-only profiles.
+        // Use current ticket, entity and the exact creation right even for owner/report/recovery metadata.
+        if ($kind === 'approval') {
+            return $ticket !== null
+                && (int)$ticket->getID() === (int)($row['tickets_id'] ?? 0)
+                && (int)$ticket->fields['entities_id'] === (int)($row['entities_id'] ?? -1)
+                && Session::haveAccessToEntity((int)$ticket->fields['entities_id'])
+                && self::canRequestApproval($ticket) && TicketValidation::canView();
         }
         if ((int)$row['users_id'] === self::user()) {
             return true;

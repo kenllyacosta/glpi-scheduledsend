@@ -123,17 +123,20 @@ final class Reports
             return false;
         }
         try {
-            if (!Access::canReadRow($row)) {
+            $approval = $row['kind'] === 'approval';
+            if (($approval && (bool)$row['is_private']) || (!$approval && !Access::canReadRow($row))) {
                 return false;
             }
-            $key = $entity . ':' . (int)$row['tickets_id'];
+            // Approval visibility depends on the current ticket's incident/request type.
+            $key = $entity . ':' . (int)$row['tickets_id'] . ($approval ? ':approval' : '');
             if (!array_key_exists($key, $ticketCache)) {
                 // Bound memoization for large reports.
                 if (count($ticketCache) >= 2048) {
                     $ticketCache = [];
                 }
                 $ticket = Access::ticket((int)$row['tickets_id'], READ);
-                $ticketCache[$key] = (int)$ticket->fields['entities_id'] === $entity;
+                $ticketCache[$key] = (int)$ticket->fields['entities_id'] === $entity
+                    && (!$approval || Access::canReadRow($row, $ticket));
             }
             return $ticketCache[$key];
         } catch (\Throwable) {

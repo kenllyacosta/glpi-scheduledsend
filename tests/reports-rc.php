@@ -8,6 +8,7 @@ namespace GlpiPlugin\Scheduledsend {
         public static bool $admin = false;
         public static int $extra = 0;
         public static bool $private = false;
+        public static bool $approval = false;
 
         public static function allowed(int $rights): bool
         {
@@ -15,9 +16,11 @@ namespace GlpiPlugin\Scheduledsend {
         }
         public static function admin(): bool { return self::$admin; }
         public static function user(): int { return 7; }
-        public static function canReadRow(array $row): bool
+        public static function canReadRow(array $row, ?object $ticket = null): bool
         {
-            return !(bool)$row['is_private'] || self::$private;
+            return $row['kind'] === 'approval'
+                ? self::$approval && $ticket !== null && !(bool)$row['is_private']
+                : !(bool)$row['is_private'] || self::$private;
         }
         public static function ticket(int $id, int $right): object
         {
@@ -197,5 +200,16 @@ namespace {
     $csv = Reports::csv($csvInput, false);
     check(str_contains($csv, "'=cmd()") && !str_contains($csv, 'DO_NOT_EXPORT'), 'CSV whitelists columns and neutralizes formulas');
     check(str_contains(Reports::csv($events, true), 'messages_id'), 'audit CSV contract');
+    $DB = new ReportFixtureDb([
+        $merge(['id'=>20, 'kind'=>'approval']),
+        $merge(['id'=>21, 'kind'=>'approval', 'is_private'=>1]),
+        $merge(['id'=>22, 'kind'=>'approval', 'tickets_id'=>13]),
+        $merge(['id'=>23, 'kind'=>'approval', 'tickets_id'=>14]),
+        $merge(['id'=>24, 'kind'=>'followup']),
+    ], []);
+    $approvalFilter = ReportFilter::parse(['kind'=>'approval'], $now);
+    check($reports->sends($approvalFilter) === [], 'approval report denies rows without current native creation right');
+    Access::$approval = true;
+    check(array_column($reports->sends($approvalFilter), 'id') === [20], 'approval filter respects current ticket ACL and denies private/cross-entity rows');
     echo "PASS $checks independent report tests\n";
 }

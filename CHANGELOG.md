@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-rc.1 — candidate (lab only)
+- Native rich-text @mentions and scheduled individual approval requests, with revalidation at publication.
+- Preserve existing solution scheduling, migration and entity/profile configuration.
+- Complete Marketplace preparation checklist and catalog draft.
+- Requires native laboratory acceptance; this is not a stable release.
+
 ## 1.0.0
 - Fresh installation: grant all ScheduledSend rights to native GLPI Super-Admin profiles with native configuration update permission, and register the automatic action as Scheduled/CLI (60 s, batch 20). All other profiles remain denied by default.
 - Preserve existing rights and cron settings on upgrades/reinstall, including intentionally disabled tasks; no OS cron modifications.

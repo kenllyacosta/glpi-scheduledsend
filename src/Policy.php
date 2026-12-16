@@ -80,17 +80,21 @@ final class Policy
         $kind = $data['kind'] ?? 'followup';
         $privacy = self::integer($data['is_private'] ?? 1, 0, 1, 'Visibility');
         $duration = self::integer($data['task_duration'] ?? 0, 0, 86400, 'Task duration');
+        $approver = self::integer($data['approval_approver_id'] ?? 0, 0, 4294967295, 'Approver');
         $policy = $data['change_policy'] ?? 'suspend';
         $retries = self::integer($data['max_retries'] ?? 0, 0, 3, 'Retry limit');
         $delay = self::integer($data['retry_delay'] ?? 60, 60, 3600, 'Retry interval');
-        if (!in_array($kind, ['followup', 'task', 'solution'], true)) {
+        if (!in_array($kind, ['followup', 'task', 'solution', 'approval'], true)) {
             throw new InvalidArgumentException('Invalid content type.');
         }
         if (!in_array($policy, ['suspend', 'cancel', 'publish'], true)) {
             throw new InvalidArgumentException('Invalid publication condition.');
         }
-        if ($kind === 'solution' && ($privacy !== 0 || $policy === 'publish')) {
-            throw new InvalidArgumentException('Solutions are public and require an unchanged ticket.');
+        if (in_array($kind, ['solution', 'approval'], true) && ($privacy !== 0 || $policy === 'publish')) {
+            throw new InvalidArgumentException('Solutions and approval requests are public and require an unchanged ticket.');
+        }
+        if (($kind === 'approval') !== ($approver > 0)) {
+            throw new InvalidArgumentException('Exactly one user approver is required for approval requests only.');
         }
         if ($kind !== 'task' && $duration !== 0) {
             throw new InvalidArgumentException('Task duration only applies to tasks.');
@@ -98,6 +102,7 @@ final class Policy
         return [
             'kind' => $kind, 'is_private' => $privacy, 'task_duration' => $duration,
             'change_policy' => $policy, 'max_retries' => $retries, 'retry_delay' => $delay,
+            'approval_approver_id' => $approver,
         ];
     }
 

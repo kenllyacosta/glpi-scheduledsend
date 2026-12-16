@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- TEMPLATE ONLY: replace placeholders and verify accepted catalog state before submitting. -->
+<!-- DRAFT ONLY: describes the existing public stable release, not an approved catalog listing. Add synthetic screenshots and review before submission. Do not list an unreleased candidate. -->
 <root>
   <name>ScheduledSend</name>
   <key>scheduledsend</key>
-  <state>__REVIEWED_CATALOG_STATE__</state>
-  <logo>https://raw.githubusercontent.com/__OWNER__/glpi-scheduledsend/main/catalog/scheduledsend.png</logo>
+  <state>stable</state>
+  <logo>https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/catalog/scheduledsend.png</logo>
   <description>
     <short>
       <en>Schedule ticket follow-ups, tasks and solutions.</en>
@@ -17,16 +17,16 @@
       <fr>Planifiez les communications des tickets avec les politiques par entité et les actions automatiques natives. Consultez les métadonnées autorisées et les audits.</fr>
     </long>
   </description>
-  <homepage>https://github.com/__OWNER__/glpi-scheduledsend</homepage>
-  <download>https://github.com/__OWNER__/glpi-scheduledsend/releases</download>
-  <issues>https://github.com/__OWNER__/glpi-scheduledsend/issues</issues>
-  <readme>https://raw.githubusercontent.com/__OWNER__/glpi-scheduledsend/main/README.md</readme>
+  <homepage>https://github.com/kenllyacosta/glpi-scheduledsend</homepage>
+  <download>https://github.com/kenllyacosta/glpi-scheduledsend/releases</download>
+  <issues>https://github.com/kenllyacosta/glpi-scheduledsend/issues</issues>
+  <readme>https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/README.md</readme>
   <authors><author>ASOTECH</author></authors>
   <versions>
     <version>
-      <num>__APPROVED_VERSION__</num>
+      <num>1.0.0</num>
       <compatibility>12.0.3</compatibility>
-      <download_url>https://github.com/__OWNER__/glpi-scheduledsend/releases/download/__TAG__/scheduledsend-__APPROVED_VERSION__.tar.gz</download_url>
+      <download_url>https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v1.0.0/scheduledsend-1.0.0.tar.gz</download_url>
     </version>
   </versions>
   <langs><lang>en_GB</lang><lang>es_ES</lang><lang>fr_FR</lang></langs>

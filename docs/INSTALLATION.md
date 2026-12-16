@@ -1,4 +1,6 @@
-# Installation and upgrade — v1.0.0
+# Installation and upgrade — v1.0.0 stable / next candidate
+
+The tagged stable commands below install v1.0.0. For 1.1.0-rc.1, use the verified Actions candidate runtime only in a dedicated GLPI 12.0.3 lab; do not assume a public candidate tag or release exists. See QA-1.1.0.md.
 
 Target: GLPI 12.0.3, PHP 8.3 (DOM, fileinfo, mysqli), MariaDB 10.11. Commands below assume Ubuntu, GLPI at `/var/www/glpi`, web user `www-data` and an authorized administrator named `glpi`; adapt these after inspecting your instance. Use a trusted shell account. No changes to GLPI core.
 
@@ -122,7 +124,7 @@ SELECT state,COUNT(*) AS count FROM glpi_plugin_scheduledsend_messages GROUP BY 
 
 For initial acceptance, schedule a private follow-up in an internal synthetic ticket in an isolated environment, wait for the real scheduler, confirm one native follow-up, expected recipient privacy, one attempt and no early or duplicate publication. Check the actual email audience. Complete a verified restore and native integration regression before enabling production use.
 
-## 6. Upgrade from 0.9.0-rc.1 or the laboratory 0.1.1 baseline
+## 6. Upgrade from 0.9.0-rc.1, 1.0.0 or the laboratory 0.1.1 baseline
 
 Test the exact new package on a clone first and back up code, configuration, encryption keys, DB and documents. Schedule a controlled window, pause ScheduledSend and relevant concurrent writers, wait for active processes to finish, and resolve pending/processing/uncertain messages without blind requeue. Do not uninstall, delete data, or run schema-changing commands against an unknown version. Preserve historical digests, rights and cron settings before changes.
 

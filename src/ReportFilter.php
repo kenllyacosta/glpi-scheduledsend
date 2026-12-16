@@ -12,7 +12,7 @@ use InvalidArgumentException;
 final class ReportFilter
 {
     public const STATES = ['pending', 'processing', 'retry_wait', 'published', 'cancelled', 'failed', 'suspended', 'reconciled'];
-    public const KINDS = ['followup', 'task', 'solution'];
+    public const KINDS = ['followup', 'task', 'solution', 'approval'];
     public const PER_PAGE = 25;
 
     public static function parse(array $input, ?DateTimeImmutable $now = null): array
