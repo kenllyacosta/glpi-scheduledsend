@@ -34,14 +34,15 @@ final class InstallDefaults
         }
 
         $privileged = [];
-        foreach ($DB->request([
+        $configRights = $DB->request([
             'FROM' => 'glpi_profilerights',
             'SELECT' => ['profiles_id', 'rights'],
             'WHERE' => [
                 'profiles_id' => $native,
                 'name' => 'config',
             ],
-        ]) as $row) {
+        ]);
+        foreach ($configRights as $row) {
             $id = (int)$row['profiles_id'];
             if ($id > 0 && in_array($id, $native, true) && ((int)$row['rights'] & UPDATE) === UPDATE) {
                 $privileged[$id] = true;
