@@ -78,8 +78,7 @@ final class Recovery
         string $outcome,
         string $reference,
         string $type = 'Ticket'
-    ): bool
-    {
+    ): bool {
         if (!in_array($outcome, ['not_confirmed', 'seen'], true)) {
             throw new RuntimeException('Invalid review');
         }
