@@ -6,10 +6,19 @@ use GlpiPlugin\Scheduledsend\Repository;
 use GlpiPlugin\Scheduledsend\Worker;
 use GlpiPlugin\Scheduledsend\Access;
 use GlpiPlugin\Scheduledsend\EntitySettings;
+use GlpiPlugin\Scheduledsend\InstallDefaults;
 
 function plugin_scheduledsend_install(): bool
 {
     global $DB;
+
+    // Classify the installation before creating any plugin table or right.
+    // Even a partial historical installation is upgraded conservatively.
+    $task = new CronTask();
+    $hasScheduledTask = $task->getFromDBbyName(Worker::class, 'scheduledsendpublish');
+    $fresh = InstallDefaults::isFresh($hasScheduledTask);
+    $privileged = $fresh ? InstallDefaults::privilegedProfiles() : [];
+
     foreach (array_merge(Repository::schema(), Repository::migrations()) as $sql) {
         if ($DB->doQuery($sql) === false) {
             return false;
@@ -18,21 +27,26 @@ function plugin_scheduledsend_install(): bool
     if (!EntitySettings::install()) {
         return false;
     }
-    // Preserve pre-existing grants on repeated installation; grant nobody by default.
+    // Grant native administrative profiles on genuinely fresh installs only.
+    // Existing rows (including zero rights) remain intact; missing upgrade-era rows deny by default.
     foreach ($DB->request(['FROM' => 'glpi_profiles', 'SELECT' => ['id']]) as $profile) {
         $where = ['profiles_id' => (int) $profile['id'], 'name' => Access::RIGHT];
         if (!count($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => $where]))) {
-            if (!$DB->insert('glpi_profilerights', $where + ['rights' => 0])) {
+            $rights = isset($privileged[(int)$profile['id']]) ? InstallDefaults::allRights() : 0;
+            if (!$DB->insert('glpi_profilerights', $where + ['rights' => $rights])) {
                 return false;
             }
         }
     }
     ProfileRight::cleanAllPossibleRights();
-    $task = new CronTask();
-    if (!$task->getFromDBbyName(Worker::class, 'scheduledsendpublish')) {
+    if (!$hasScheduledTask) {
         return CronTask::register(Worker::class, 'scheduledsendpublish', 60, [
-            'mode' => CronTask::MODE_EXTERNAL, 'allowmode' => CronTask::MODE_EXTERNAL,
-            'state' => CronTask::STATE_DISABLE, 'param' => 20,
+            'mode' => CronTask::MODE_EXTERNAL,
+            'allowmode' => CronTask::MODE_EXTERNAL,
+            'state' => $fresh ? CronTask::STATE_WAITING : CronTask::STATE_DISABLE,
+            'param' => 20,
+            'hourmin' => 0,
+            'hourmax' => 24,
         ]);
     }
     return true;

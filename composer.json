@@ -3,9 +3,20 @@
   "description": "Scheduled ticket publications for GLPI",
   "type": "glpi-plugin",
   "license": "GPL-3.0-or-later",
-  "require": {"php": ">=8.3", "ext-dom": "*", "ext-fileinfo": "*", "ext-mysqli": "*"},
-  "require-dev": {"phpstan/phpstan": "^2.3", "squizlabs/php_codesniffer": "^3.13"},
-  "config": {"sort-packages": true, "allow-plugins": false},
+  "require": {
+    "php": ">=8.3",
+    "ext-dom": "*",
+    "ext-fileinfo": "*",
+    "ext-mysqli": "*"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.3",
+    "squizlabs/php_codesniffer": "^3.13"
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": false
+  },
   "scripts": {
     "qa": [
       "@php tests/run.php",
@@ -14,7 +25,8 @@
       "@php tests/forms-rc.php",
       "@php tests/calendar-settings.php",
       "@php tests/attachments-rc.php",
-      "@php tests/reports-rc.php"
+      "@php tests/reports-rc.php",
+      "@php tests/install-defaults.php"
     ],
     "style": "@php tools/check-style.php"
   }

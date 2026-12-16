@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+- Fresh installation: grant all ScheduledSend rights to native GLPI Super-Admin profiles with native configuration update permission, and register the automatic action as Scheduled/CLI (60 s, batch 20). All other profiles remain denied by default.
+- Preserve existing rights and cron settings on upgrades/reinstall, including intentionally disabled tasks; no OS cron modifications.
+- Versioned GitHub Actions release assets (ZIP, tar.gz and SHA-256), gated on CI.
+- Document direct tagged-repository installation, startup, upgrade and rollback.
+- Historical RC QA remains preserved; see the release notes for open integration and acceptance checks.
+
 ## 0.9.0-rc.1
 - Combines 0.2/0.3/0.4 roadmap increments in one RC: typed scheduling, native calendars, configuration per entity, bounded retries, public attachments, dashboard, reports and audit export.
 - Server-side field validation and draft retention on invalid input; permissions, ownership, privacy and entity isolation.
