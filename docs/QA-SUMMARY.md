@@ -1,4 +1,6 @@
-# QA summary — 0.9.0-rc.1
+# Historical QA summary — 0.9.0-rc.1
+
+**1.0.0 delta:** fresh-install permissions/cron defaults and distribution have changed. The prior evidence below is retained and must not be treated as a native integration test of the new release. CI executes the installation-policy tests and existing isolated suites. Check the exact 1.0.0 Actions run for the outcome. The operator confirmed installation and activation of RC1 and enabled its cron in production; the full final-artifact native regression is still required. The stable distribution does not claim completion of open scenarios.
 
 Scope: GLPI 12.0.3 / PHP 8.3 / MariaDB 10.11, isolated ASOTECH lab; summarized from operator-supplied execution logs, not independently rerun in the packaging workspace. The original laboratory bytes are recorded in `QA-RUNTIME-BASELINE.sha256`. The CI repair may derive formatted PHP with the same non-whitespace token stream; `RUNTIME-SHA256SUMS` binds the current package. Verify the formatter evidence and rerun targeted laboratory regression on the final archive before production. The original QA evidence is historical, not a claim that reformatted bytes were already tested.
 
@@ -22,4 +24,4 @@ Scope: GLPI 12.0.3 / PHP 8.3 / MariaDB 10.11, isolated ASOTECH lab; summarized f
 
 Original failures are retained, not overwritten: policy-publish search initially matched earlier public subject mail; independent markers in repeat confirmed privacy. Cron-health helper failure from missing global kernel was corrected in QA; real Twig render then passed. Initial ACL fixture setup and CSV-cache assertion failures were corrected in QA; final HTTP suite passed with frozen runtime. Named cron mail aggregate failure is not marked a complete suite pass.
 
-Release disposition: prerelease candidate only. A limited production pilot requires approved change, verified backup/restore in staging, production scheduler/notification acceptance and least privilege. No scheduled solutions or attachments in initial pilot; no technical per-type switch, so trust and procedure control scope. Stable and Marketplace remain gated; no claim of zero defects, measured coverage, or end-to-end exactly-once across external mail/services.
+Historical RC1 release disposition: prerelease candidate only. A limited production pilot requires approved change, verified backup/restore in staging, production scheduler/notification acceptance and least privilege. No scheduled solutions or attachments in initial pilot; no technical per-type switch, so trust and procedure control scope. Broad production rollout and Marketplace remain gated; no claim of zero defects, measured coverage, or end-to-end exactly-once across external mail/services.

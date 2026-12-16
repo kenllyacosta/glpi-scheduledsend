@@ -1,20 +1,19 @@
-# ScheduledSend v0.9.0-rc.1 — Release Candidate
+# ScheduledSend v1.0.0
 
-First public candidate from ASOTECH, combining the 0.2/0.3/0.4 roadmap. Target: GLPI 12.0.3 with PHP 8.3 and MariaDB 10.11.
+First stable distribution release of ScheduledSend by ASOTECH. Target: GLPI 12.0.3 with PHP 8.3 and MariaDB 10.11.
 
-## Highlights
-- Native rich text; public/private scheduled follow-ups and tasks, public solutions.
-- Time zones, native work calendars/holidays, entity policies, safe retry limits and manual reconciliation.
-- Metadata-only reports, dashboard, CSV audit exports and scoped permissions.
-- Optional public file attachments, mandatory local scan, opt-in by entity.
-- Conservative additive migration from 0.1.1.
+## What's new
+- Fresh installation grants all eight ScheduledSend permissions to native GLPI Super-Admin profiles with native configuration update permission; all other profiles start denied. No change to native ticket/entity ACLs.
+- Fresh installation registers the native `scheduledsendpublish` action as Scheduled / CLI, every 60 seconds, batch size 20. It reuses GLPI's external scheduler without changing the operating system crontab.
+- Upgrades and repeated installation without uninstall preserve existing rights, scheduled messages, event history and automatic-action configuration, including intentionally disabled actions. After a prior uninstall or partial installation, missing grants default to zero and a missing action is registered disabled; removed administrative configuration is not reconstructed.
+- GitHub Actions gates the stable GitHub Release on checks, quality and verified packaging. Release files are the runtime ZIP, tar.gz and SHA-256 sidecar; the automatic GitHub source archives are not installation packages.
+- Expanded direct CLI installation, upgrade, startup and troubleshooting documentation.
 
-## QA and limitations
-Laboratory evidence covers migration/reinstall, concurrency, notification privacy, interrupted transactions and post-commit durability, retries, HTTP ACL/CSRF/XSS, entity calendars and public document access. A named external cron published a follow-up one second after its due time; the three expected recipient emails were captured exactly once. The aggregate Mailpit count was inconclusive (mailbox modified during the test); no blanket claim of notification exactly-once is made.
+## Scope and known limitations
 
-Open: native solution notification parity (native CLI control crashed after its solution persisted; cause not yet established), positive private task notification control, global scheduler acceptance, full attachment-negative HTTP matrix, visual/accessibility review, RC backup restoration in a clone, code quality/static analysis/dependency review and coverage measurement. Do not infer production readiness from the prerelease.
+The 0.9.0-rc.1 laboratory evidence is historical. Its functional follow-up, ACL, concurrency, recovery and notification findings are in [QA-SUMMARY.md](docs/QA-SUMMARY.md). The operator confirmed 0.9.0-rc.1 installation, activation and enabling the automatic action in production; this is not a complete production regression of 1.0.0. Consult the CI run for this exact release and complete isolated native install/upgrade, backup-restore and publication acceptance before wider production deployment.
 
-The initial laboratory baseline hashes are preserved. Any CI-generated formatting correction is token-verified and recorded against the baseline; the final archive still needs targeted laboratory acceptance. See docs/CI-QUALITY.md.
+The stable designation is for the release distribution and core follow-up use. Advanced scheduling (tasks and solutions) and optional public attachments still require specific acceptance before ordinary production use. The native solution-notification control previously suffered a PHP process fault after the native solution persisted; its cause is unknown. Positive private-task notification parity, full negative attachment multipart matrix, visual/accessibility review, fresh final artifact clone restore, global scheduler acceptance, measured coverage and dependency lock review remain open. Attachments are off by default; initial email inclusion is not guaranteed. There is no per-type switch, so restrict access to a trusted cohort and enforce follow-up-only operational scope until acceptance is complete. No claim of production certification, zero defects or end-to-end exactly-once mail.
 
 ## Installation
-Use the separately attached runtime archive with the `scheduledsend/` root and verify its SHA-256. Do not install GitHub's automatic source-code archive. For upgrade, take a coherent backup of database, code, file storage and configuration; test on a clone and never uninstall or downgrade code alone. See README and installation guide. Keep attachments disabled for the initial pilot; scheduled solutions are not part of its authorized scope. Marketplace approval and stable 1.0.0 are separate decisions.
+See [Installation / upgrade](docs/INSTALLATION.md), [Administration](docs/ADMIN-GUIDE.md) and [Rollback](docs/ROLLBACK.md). Always verify SHA-256, take a coherent recoverable backup and avoid uninstalling to upgrade. Marketplace approval is a separate step.

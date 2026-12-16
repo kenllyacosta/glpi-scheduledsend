@@ -1,7 +1,10 @@
-name: ScheduledSend candidate validation
+name: ScheduledSend validation and release
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -10,6 +13,8 @@ jobs:
         php: ['8.3', '8.4']
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -26,10 +31,13 @@ jobs:
       - name: Shell syntax
         run: |
           for f in tools/*.sh; do bash -n "$f"; done
+          python3 -m py_compile tools/validate-package.py
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -52,10 +60,128 @@ jobs:
   package:
     needs: [checks, quality]
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/build-release.sh "$RUNNER_TEMP/scheduledsend-package"
+        with:
+          persist-credentials: false
+      - name: Build and validate both installable runtime archives
+        id: build
+        run: |
+          version=$(python3 tools/validate-package.py --version-only)
+          bash tools/build-release.sh "$RUNNER_TEMP/scheduledsend-package" "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-runtime
           path: ${{ runner.temp }}/scheduledsend-package/
+          if-no-files-found: error
+  release:
+    # Explicit one-version gate: future release versions require a reviewed change here.
+    # No tag, pull request, fork or manual dispatch can create a public release.
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'kenllyacosta/glpi-scheduledsend' &&
+      needs.package.outputs.version == '1.0.0'
+    needs: [checks, quality, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-scheduledsend-v1.0.0
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-runtime
+          path: ${{ runner.temp }}/scheduledsend-package/
+      - name: Revalidate approved commit and downloaded artifact
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/validate-package.py "$RUNNER_TEMP/scheduledsend-package" --expected-version 1.0.0
+      - name: Publish exact v1.0.0 stable release without overwriting any tag or asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          shopt -s inherit_errexit
+          TAG=v1.0.0
+          NAME=scheduledsend-1.0.0
+          ASSETS="$RUNNER_TEMP/scheduledsend-package"
+          REPO="$GITHUB_REPOSITORY"
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/main
+          test "$REPO" = kenllyacosta/glpi-scheduledsend
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          # Resolve a matching tag (including an annotated tag) via authenticated API.
+          # API/network errors abort; only a successful empty match means no tag.
+          tag_commit() {
+            local matches type sha object depth
+            matches=$(gh api --paginate "repos/$REPO/git/matching-refs/tags/$TAG" \
+              --jq ".[] | select(.ref == \"refs/tags/$TAG\") | [.object.type,.object.sha] | @tsv") || return 1
+            [[ -n "$matches" ]] || return 0
+            [[ "$matches" != *$'\n'* ]] || { echo "Ambiguous tag reference" >&2; return 1; }
+            IFS=$'\t' read -r type sha <<< "$matches"
+            for depth in {1..8}; do
+              if [[ "$type" = commit && "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                printf '%s\n' "$sha"
+                return 0
+              fi
+              [[ "$type" = tag && "$sha" =~ ^[0-9a-f]{40}$ ]] || break
+              object=$(gh api "repos/$REPO/git/tags/$sha") || return 1
+              type=$(jq -er '.object.type' <<< "$object") || return 1
+              sha=$(jq -er '.object.sha' <<< "$object") || return 1
+            done
+            echo "Tag does not resolve to a commit" >&2
+            return 1
+          }
+
+          verify_existing_release() {
+            local meta downloaded file
+            test "$(tag_commit)" = "$GITHUB_SHA"
+            meta=$(gh release view "$TAG" --repo "$REPO" --json tagName,isDraft,isPrerelease,assets,url)
+            jq -e --arg tag "$TAG" --arg name "$NAME" '
+              .tagName == $tag and .isDraft == false and .isPrerelease == false
+              and (([.assets[].name] | sort) == ([$name+".zip",$name+".tar.gz",$name+".sha256"] | sort))
+            ' <<< "$meta" >/dev/null
+            downloaded=$(mktemp -d)
+            gh release download "$TAG" --repo "$REPO" --pattern "$NAME.*" --dir "$downloaded"
+            python3 tools/validate-package.py "$downloaded" --expected-version 1.0.0
+            for file in "$NAME.zip" "$NAME.tar.gz" "$NAME.sha256"; do
+              cmp "$ASSETS/$file" "$downloaded/$file"
+            done
+            jq -r '.url' <<< "$meta"
+          }
+
+          current_tag=$(tag_commit)
+          if [[ -n "$current_tag" && "$current_tag" != "$GITHUB_SHA" ]]; then
+            echo "Immutable $TAG already points elsewhere. Bump the version; refusing to move tag." >&2
+            exit 1
+          fi
+          existing_release=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          if [[ -n "$existing_release" ]]; then
+            echo "Existing release detected; verify exact commit and assets, never overwrite."
+            verify_existing_release
+            exit 0
+          fi
+
+          # Do not publish a superseded main commit. A new push must pass its own CI.
+          main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
+          test "$main_sha" = "$GITHUB_SHA"
+          if [[ -z "$current_tag" ]]; then
+            # Non-force API creation fails if another process has created this tag.
+            gh api --method POST "repos/$REPO/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --jq .ref
+          fi
+          test "$(tag_commit)" = "$GITHUB_SHA"
+          gh release create "$TAG" --repo "$REPO" --verify-tag --target "$GITHUB_SHA" \
+            --title "ScheduledSend v1.0.0" --notes-file RELEASE-NOTES.md --latest \
+            "$ASSETS/$NAME.zip" "$ASSETS/$NAME.tar.gz" "$ASSETS/$NAME.sha256"
+          verify_existing_release
