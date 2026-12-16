@@ -1,0 +1,11 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% autoescape 'html' %}
+<section class="card p-3 mt-3">
+    <h3>{{ title }}</h3>
+    {% for row in rows %}
+        <div class="border-bottom py-2"><a href="{{ row.href }}">#{{ row.ticket }}</a> · #{{ row.id }} · {{ row.state }} · {{ row.updated }} UTC</div>
+    {% else %}
+        <p>{{ empty }}</p>
+    {% endfor %}
+</section>
+{% endautoescape %}

@@ -1,0 +1,16 @@
+# User and administrator quickstart
+
+ScheduledSend 0.9.0-rc.1 targets GLPI 12.0.3. This candidate must be verified in an isolated non-production GLPI instance before use with real tickets.
+
+1. Back up GLPI database, files, config and previous plugin directory; stop the scheduler and use a maintenance window with no concurrent actors.
+2. Extract the runtime archive so the technical folder is `plugins/scheduledsend`. Do not uninstall an existing version first. Use GLPI plugin installation/activation with an authorized administrator. Verify the installed version and schema; old rows are preserved by additive migrations.
+3. In Administration → Profiles, grant Scheduled sends permissions only as needed. Read and create allow own drafts; edit/cancel are independent. Reconciliation, visibility of authorized other authors, audit export and entity configuration are separate administrative permissions.
+4. In Administration → Entities, configure enablement, max pending days, permitted safe retries and retry interval, default change policy, optional native calendar and public attachments. No configuration is inherited implicitly. A calendar uses opening hours and holidays of the calendar assigned to this entity, interpreted in the selected IANA zone. The next business day begins searching tomorrow, not later today. Unavailable calendars fail closed.
+5. Configure the GLPI automatic action `scheduledsendpublish` in CLI mode, typically every minute. Start the regular GLPI external scheduler only after validating upgrades, ACL and test notification routing.
+6. On a ticket open Scheduled sends, choose type/visibility, enter message, date/preset, and schedule. Task duration is execution-time metadata; not a planned appointment or assignee. Solutions must be public, with unchanged/open/eligible non-duplicate ticket, and use native GLPI solving. An immediate request is processed at the next native cron, not synchronously on HTTP.
+7. Edit or cancel own pending sends. An interrupted/uncertain native publication cannot be requeued; review the ticket and actual notifications, then reconcile with optional matching native reference. A scheduled retry only follows demonstrably pre-publication ticket-lock failure and confirmed rollback; policy/rights are checked again.
+8. The Reports menu exposes permitted metadata and CSV; no bodies, attachments or other unauthorized data. Metrics are based on ACL-filtered records within selected created-date window; narrow large selections.
+9. For attachments, opt in per entity, install and maintain local ClamAV scanner on the protected Unix socket specified in the attachment guide, and configure valid GLPI document types. Only public attachments, 2 files × 1 MiB, strict types, no pending download or replacement on edit. No inline images. Initial email may not include a document linked later in native publication.
+10. Retention: published and cancelled payloads are cleared; interrupted/audited content remains access-restricted. No automatic audit purge in this RC. A downgrade after creating new types/states must restore compatible schema, code and data together; never overwrite only code.
+
+Report security issues privately to the project maintainer. Do not include customer content in issue reports.

@@ -1,0 +1,280 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% macro error(errors, key) %}
+    {% autoescape 'html' %}
+    {% if errors[key] is defined %}<div class="invalid-feedback d-block" role="alert">{{ errors[key] }}</div>{% endif %}
+    {% endautoescape %}
+{% endmacro %}
+
+{% macro summary(labels, errors) %}
+    {% autoescape 'html' %}
+    {% if errors is not empty %}
+        <div class="alert alert-danger" role="alert" tabindex="-1" autofocus>
+            <strong>{{ labels['Please correct the following fields:'] }}</strong>
+            <ul class="mb-0 mt-1">{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+    {% endautoescape %}
+{% endmacro %}
+
+{% macro schedule_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing) %}
+    {% autoescape 'html' %}
+    <div class="row g-3">
+        {% if not editing %}
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ prefix }}-kind">{{ labels['Content type'] }}</label>
+            <select class="form-select{% if errors.kind is defined %} is-invalid{% endif %}" name="kind" id="{{ prefix }}-kind" required>
+                <option value="followup" {% if form.kind == 'followup' %}selected{% endif %}>{{ labels['Follow-up'] }}</option>
+                <option value="task" {% if form.kind == 'task' %}selected{% endif %}>{{ labels['Task'] }}</option>
+                <option value="solution" {% if form.kind == 'solution' %}selected{% endif %}>{{ labels['Solution'] }}</option>
+            </select>
+            {{ _self.error(errors, 'kind') }}
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ prefix }}-visibility">{{ labels['Visibility'] }}</label>
+            <select class="form-select{% if errors.private is defined %} is-invalid{% endif %}" name="private" id="{{ prefix }}-visibility">
+                <option value="1" {% if form.private == '1' %}selected{% endif %}>{{ labels['Private'] }}</option>
+                <option value="0" {% if form.private == '0' %}selected{% endif %}>{{ labels['Public'] }}</option>
+            </select>
+            {{ _self.error(errors, 'private') }}
+        </div>
+        {% endif %}
+        {% if not editing or form.kind == 'task' %}
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ prefix }}-duration">{{ labels['Task duration (seconds)'] }}</label>
+            <input class="form-control{% if errors.task_duration is defined %} is-invalid{% endif %}" type="number" name="task_duration" min="0" max="86400" step="1" id="{{ prefix }}-duration" value="{{ form.task_duration }}">
+            {{ _self.error(errors, 'task_duration') }}
+        </div>
+        {% endif %}
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ prefix }}-preset">{{ labels['Quick schedule'] }}</label>
+            <select class="form-select{% if errors.preset is defined %} is-invalid{% endif %}" name="preset" id="{{ prefix }}-preset">
+                <option value="custom" {% if form.preset == 'custom' %}selected{% endif %}>{{ labels['Custom date and time'] }}</option>
+                <option value="hour" {% if form.preset == 'hour' %}selected{% endif %}>{{ labels['In one hour'] }}</option>
+                <option value="tomorrow" {% if form.preset == 'tomorrow' %}selected{% endif %}>{{ labels['Tomorrow, 8:00 AM'] }}</option>
+                <option value="workday" {% if form.preset == 'workday' %}selected{% endif %}>{{ labels['Next weekday, 8:00 AM'] }}</option>
+                {% if calendar_enabled %}<option value="business" {% if form.preset == 'business' %}selected{% endif %}>{{ labels['Next business day opening'] }}</option>{% endif %}
+            </select>
+            {{ _self.error(errors, 'preset') }}
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ prefix }}-date">{{ labels['Date and time'] }}</label>
+            <input class="form-control{% if errors.due is defined %} is-invalid{% endif %}" type="datetime-local" name="due" id="{{ prefix }}-date" value="{{ form.due }}">
+            {{ _self.error(errors, 'due') }}
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ prefix }}-zone">{{ labels['Time zone'] }}</label>
+            <input class="form-control{% if errors.zone is defined %} is-invalid{% endif %}" name="zone" id="{{ prefix }}-zone" list="ss-zones-{{ ticket }}" value="{{ form.zone }}"
+                   autocomplete="off" maxlength="64" required aria-describedby="{{ prefix }}-zone-help">
+            <div class="form-hint" id="{{ prefix }}-zone-help">{{ labels['Choose an IANA time zone; the selected zone applies to the date and quick options.'] }}</div>
+            {{ _self.error(errors, 'zone') }}
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ prefix }}-change">{{ labels['Ticket changes'] }}</label>
+            <select class="form-select{% if errors.change_policy is defined %} is-invalid{% endif %}" name="change_policy" id="{{ prefix }}-change">
+                <option value="suspend" {% if form.change_policy == 'suspend' %}selected{% endif %}>{{ labels['Suspend if changed'] }}</option>
+                <option value="cancel" {% if form.change_policy == 'cancel' %}selected{% endif %}>{{ labels['Cancel if changed'] }}</option>
+                {% if not editing or form.kind != 'solution' %}
+                    <option value="publish" {% if form.change_policy == 'publish' %}selected{% endif %}>{{ labels['Publish if still eligible'] }}</option>
+                {% endif %}
+            </select>
+            <div class="form-hint">{{ labels['Solutions must be public and cannot ignore ticket changes.'] }}</div>
+            {{ _self.error(errors, 'change_policy') }}
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="{{ prefix }}-retries">{{ labels['Safe retries'] }}</label>
+            <input class="form-control{% if errors.max_retries is defined %} is-invalid{% endif %}" type="number" name="max_retries" min="0" max="{{ retry_limit }}" step="1" id="{{ prefix }}-retries" value="{{ form.max_retries }}" required>
+            {{ _self.error(errors, 'max_retries') }}
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="{{ prefix }}-delay">{{ labels['Retry delay (seconds)'] }}</label>
+            <input class="form-control{% if errors.retry_delay is defined %} is-invalid{% endif %}" type="number" name="retry_delay" min="{{ retry_delay }}" max="3600" step="1" id="{{ prefix }}-delay" value="{{ form.retry_delay }}" required>
+            {{ _self.error(errors, 'retry_delay') }}
+        </div>
+        <div class="col-12"><p class="form-hint mb-0">{{ labels['Retries apply only to proven transient failures before publication.'] }}</p></div>
+    </div>
+    {% endautoescape %}
+{% endmacro %}
+
+{% macro send_metadata(row, labels) %}
+    {% autoescape 'html' %}
+    <div class="row g-3">
+        <div class="col-6 col-md">
+            <div class="small text-muted">{{ labels['Scheduled'] }}</div>
+            <div>{{ row.due_text }}</div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="small text-muted">{{ labels['Publication time'] }}</div>
+            <div>{{ row.published_text }}</div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="small text-muted">{{ labels['Time zone'] }}</div>
+            <div class="text-break">{{ row.zone }}</div>
+        </div>
+        <div class="col-6 col-md-auto">
+            <div class="small text-muted">{{ labels['Visibility'] }}</div>
+            <div>{{ row.private ? labels['Private'] : labels['Public'] }}</div>
+        </div>
+        <div class="col-6 col-md-auto">
+            <div class="small text-muted">{{ labels['Attempts'] }}</div>
+            <div>{{ row.attempts }}</div>
+        </div>
+        {% if row.state == 'retry_wait' %}
+            <div class="col-6 col-md-auto">
+                <div class="small text-muted">{{ labels['Next retry'] }}</div>
+                <div>{{ row.retry_text }}</div>
+            </div>
+        {% endif %}
+        {% if row.native_id > 0 %}
+            <div class="col-6 col-md-auto">
+                <div class="small text-muted">{{ labels['Published item ID'] }}</div>
+                <div>#{{ row.native_id }}</div>
+            </div>
+        {% endif %}
+    </div>
+    {% endautoescape %}
+{% endmacro %}
+
+{% autoescape 'html' %}
+<div class="d-flex flex-column gap-3">
+    <datalist id="ss-zones-{{ ticket }}">
+        {% for zone in zones %}<option value="{{ zone }}"></option>{% endfor %}
+    </datalist>
+    {% if can_create %}
+        <section class="card">
+            <header class="card-header">
+                <h3 class="card-title"><i class="ti ti-clock me-2" aria-hidden="true"></i>{{ labels['Schedule a publication'] }}</h3>
+            </header>
+            <div class="card-body">
+                <form method="post" action="{{ action_url }}" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="create">
+                    <input type="hidden" name="ss_token" value="{{ token }}">
+                    <input type="hidden" name="create_nonce" value="{{ create_nonce }}">
+                    <input type="hidden" name="ticket" value="{{ ticket }}">
+                    <input type="hidden" name="body_format" value="html">
+                    <p class="text-muted">{{ labels['The message remains private to its authorized author until publication.'] }}</p>
+                    {{ _self.summary(labels, create_errors) }}
+                    {{ fields.textareaField('body', create_form.body, labels['Message'], {
+                        'id': 'ss-create-editor-' ~ ticket,
+                        'enable_richtext': true,
+                        'enable_fileupload': false,
+                        'enable_images': false,
+                        'enable_mentions': false,
+                        'full_width': true,
+                        'rows': 5
+                    }) }}
+                    {{ _self.error(create_errors, 'body') }}
+                    <p class="form-hint mt-2">{{ labels['Embedded images are not supported.'] }}</p>
+                    {{ _self.schedule_fields(labels, 'ss-create-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false) }}
+                    {% if can_attach %}
+                        <div class="mt-3">
+                            <label class="form-label" for="ss-create-attachments-{{ ticket }}">{{ labels['Attachments'] }}</label>
+                            <input type="file" id="ss-create-attachments-{{ ticket }}" class="form-control{% if create_errors.attachments is defined %} is-invalid{% endif %}" name="attachments[]" multiple accept=".pdf,.txt,.png,.jpg,.jpeg">
+                            <p class="form-hint">{{ labels['Attachments are available only for public messages.'] }} {{ labels['Up to 2 files, 2 MB total; PDF, text, PNG or JPEG. Files are linked at publication. Email attachments follow native behavior.'] }}</p>
+                            {{ _self.error(create_errors, 'attachments') }}
+                        </div>
+                    {% else %}
+                        <p class="form-hint mt-2">{{ labels['Attachments are disabled or the local scanner is unavailable.'] }}</p>
+                    {% endif %}
+                    <div class="mt-3">
+                        <button class="btn btn-primary" type="submit"><i class="ti ti-clock me-1" aria-hidden="true"></i>{{ labels['Schedule send'] }}</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    {% elseif not enabled %}
+        <p class="alert alert-info">{{ labels['Scheduling is disabled for this entity.'] }}</p>
+    {% endif %}
+
+    <section class="card">
+        <header class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title">{{ labels['Your scheduled sends'] }}</h3>
+            <span class="small text-muted">{{ labels['25 most recent'] }}</span>
+        </header>
+        {% if rows is empty %}
+            <div class="card-body text-muted">{{ labels['No scheduled sends to display.'] }}</div>
+        {% else %}
+            <div class="list-group list-group-flush">
+                {% for row in rows %}
+                    <article class="list-group-item p-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="fw-semibold">#{{ row.id }}</span>
+                            <span>{{ row.kind_text }}</span>
+                            <span class="badge {{ row.badge_class }}">{{ row.state_text }}</span>
+                            {% if row.reason_text != '' %}
+                                <span class="small text-muted">{{ row.reason_text }}</span>
+                            {% endif %}
+                        </div>
+                        {{ _self.send_metadata(row, labels) }}
+                        {% if row.files is not empty %}
+                            <div class="mt-2">
+                                <strong>{{ labels['Attachments'] }}</strong>
+                                <ul class="mb-0">{% for file in row.files %}<li class="text-break">{{ file.name }} — {{ file.size }} {{ labels['Bytes'] }}</li>{% endfor %}</ul>
+                                {% if row.can_edit %}<p class="form-hint">{{ labels['Attachments cannot be replaced after scheduling.'] }}</p>{% endif %}
+                            </div>
+                        {% endif %}
+                        {% if row.can_edit %}
+                            <form method="post" action="{{ action_url }}" class="mt-3">
+                                <input type="hidden" name="action" value="edit">
+                                <input type="hidden" name="ss_token" value="{{ token }}">
+                                <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="id" value="{{ row.id }}">
+                                <input type="hidden" name="revision" value="{{ row.revision }}">
+                                <input type="hidden" name="body_format" value="html">
+                                <h4 class="h5">{{ labels['Edit and reschedule'] }}</h4>
+                                {{ _self.summary(labels, row.errors) }}
+                                {{ fields.textareaField('body', row.form.body, labels['Message'], {
+                                    'id': 'ss-edit-editor-' ~ row.id,
+                                    'enable_richtext': true,
+                                    'enable_fileupload': false,
+                                    'enable_images': false,
+                                    'enable_mentions': false,
+                                    'full_width': true,
+                                    'rows': 3
+                                }) }}
+                                {{ _self.error(row.errors, 'body') }}
+                                {{ _self.schedule_fields(labels, 'ss-edit-' ~ row.id, ticket, row.form, row.errors, calendar_enabled, retry_limit, retry_delay, true) }}
+                                <div class="mt-3"><button class="btn btn-outline-primary" type="submit">{{ labels['Save changes'] }}</button></div>
+                            </form>
+                        {% elseif row.body_html != '' %}
+                            {# Only Content::render() provides this server-sanitized preview. #}
+                            <div class="border rounded p-3 mt-3 text-break overflow-auto">{{ row.body_html|raw }}</div>
+                        {% endif %}
+                        {% if row.can_publish_now %}
+                            <form method="post" action="{{ action_url }}" class="mt-3 d-flex flex-wrap align-items-center gap-2">
+                                <input type="hidden" name="action" value="publish_now">
+                                <input type="hidden" name="ss_token" value="{{ token }}">
+                                <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="id" value="{{ row.id }}">
+                                <input type="hidden" name="revision" value="{{ row.revision }}">
+                                <label class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" name="confirm" value="1" required>
+                                    <span class="form-check-label">{{ labels['Confirm immediate publication'] }}</span>
+                                </label>
+                                <button class="btn btn-outline-primary btn-sm" type="submit">{{ labels['Publish on next cron'] }}</button>
+                            </form>
+                        {% endif %}
+                        {% if row.can_cancel %}
+                            <form method="post" action="{{ action_url }}" class="mt-3 d-flex flex-wrap align-items-center gap-2">
+                                <input type="hidden" name="action" value="cancel">
+                                <input type="hidden" name="ss_token" value="{{ token }}">
+                                <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="id" value="{{ row.id }}">
+                                <input type="hidden" name="revision" value="{{ row.revision }}">
+                                <label class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" name="confirm" value="1" required>
+                                    <span class="form-check-label">{{ labels['Confirm cancellation'] }}</span>
+                                </label>
+                                <button class="btn btn-outline-danger btn-sm" type="submit">{{ labels['Cancel send'] }}</button>
+                            </form>
+                        {% elseif row.state in ['processing', 'failed', 'reconciled'] %}
+                            <p class="form-hint mt-3 mb-0">{{ labels['Publication cannot be retried automatically.'] }}</p>
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endautoescape %}

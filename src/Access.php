@@ -1,0 +1,171 @@
+<?php
+/** SPDX-License-Identifier: GPL-3.0-or-later */
+namespace GlpiPlugin\Scheduledsend;
+
+use Session;
+use Ticket;
+use ITILFollowup;
+use ITILSolution;
+use TicketTask;
+use Planning;
+use Ticket_Ticket;
+use User;
+use RuntimeException;
+
+final class Access
+{
+    public const RIGHT = 'plugin_scheduledsend';
+    public const RECOVER = 1024;
+    public static function profile(): int { return (int)($_SESSION['glpiactiveprofile']['id'] ?? 0); }
+    public static function user(): int { return (int)Session::getLoginUserID(); }
+    public static function rights(int $profile): int
+    {
+        global $DB;
+        foreach ($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => ['profiles_id' => $profile, 'name' => self::RIGHT]]) as $row) { return (int)$row['rights']; }
+        return 0;
+    }
+    public static function allowed(int $right): bool
+    {
+        return \Plugin::isPluginActive('scheduledsend') && self::user() > 0 && self::profile() > 0
+            && !Session::isCron() && !Session::isInventory() && !Session::isRightChecksDisabled()
+            && Session::getCurrentInterface() === 'central' && (self::rights(self::profile()) & $right) === $right;
+    }
+    public static function ticket(int $id, int $right): Ticket
+    {
+        $ticket = new Ticket();
+        if (!self::allowed($right) || $id < 1 || !$ticket->getFromDB($id) || (int)$ticket->fields['is_deleted'] !== 0
+            || !Session::haveAccessToEntity((int)$ticket->fields['entities_id']) || !$ticket->can($id, READ)) {
+            throw new RuntimeException('Access denied or ticket unavailable.');
+        }
+        return $ticket;
+    }
+    /** Legacy callers keep the original follow-up API. */
+    public static function followup(Ticket $ticket, bool $private): array
+    {
+        return self::publication($ticket, ['kind' => 'followup', 'is_private' => (int)$private]);
+    }
+
+    /** Native class for each supported scheduled publication. Never derive an arbitrary class from input. */
+    public static function nativeClass(string $kind): string
+    {
+        return match ($kind) {
+            'followup' => ITILFollowup::class,
+            'task' => TicketTask::class,
+            'solution' => ITILSolution::class,
+            default => throw new RuntimeException('Invalid content type.'),
+        };
+    }
+
+    /** Validate current permissions and build the exact native input, never accepting client-supplied native fields. */
+    public static function publication(Ticket $ticket, array $row): array
+    {
+        $options = Policy::scheduleOptions($row);
+        $kind = $options['kind'];
+        $private = $options['is_private'] === 1;
+        $settings = EntitySettings::forEntity((int)$ticket->fields['entities_id']);
+        if (!$settings['enabled']
+            || in_array((int)$ticket->fields['status'], array_merge($ticket->getClosedStatusArray(), $ticket->getSolvedStatusArray()), true)
+            || ($private && !self::privateAllowed($kind))) {
+            throw new RuntimeException('Ticket not eligible.');
+        }
+        // Native solution publication can also solve and send a solution to duplicate-linked tickets.
+        // Do not support that additional scope from a scheduled message.
+        if ($kind === 'solution') {
+            foreach (Ticket_Ticket::getLinkedTo(Ticket::class, $ticket->getID()) as $link) {
+                if ((int)$link['link'] === Ticket_Ticket::DUPLICATE_WITH) {
+                    throw new RuntimeException('Duplicate-linked tickets are not eligible for a scheduled solution.');
+                }
+            }
+        }
+        $input = match ($kind) {
+            'followup' => [
+                'itemtype' => Ticket::class, 'items_id' => $ticket->getID(),
+                'is_private' => (int)$private, 'users_id' => self::user(),
+            ],
+            'task' => [
+                'tickets_id' => $ticket->getID(), 'is_private' => (int)$private,
+                'users_id' => self::user(), 'actiontime' => $options['task_duration'], 'state' => Planning::TODO,
+            ],
+            'solution' => [
+                'itemtype' => Ticket::class, 'items_id' => $ticket->getID(), 'users_id' => self::user(),
+                '_disable_auto_assign' => true,
+            ],
+        };
+        $class = self::nativeClass($kind);
+        $check = $input;
+        if (!(new $class())->can(-1, CREATE, $check)) {
+            throw new RuntimeException('Publication permission denied.');
+        }
+        return $input;
+    }
+
+    private static function privateAllowed(string $kind): bool
+    {
+        return match ($kind) {
+            'followup' => Session::haveRight('followup', ITILFollowup::SEEPRIVATE),
+            'task' => Session::haveRight('task', TicketTask::SEEPRIVATE),
+            default => false,
+        };
+    }
+
+    /** Row visibility is additive to current ticket read and ownership/privileged queue access checks. */
+    public static function canReadRow(array $row): bool
+    {
+        $kind = $row['kind'] ?? 'followup';
+        if (!in_array($kind, ['followup', 'task', 'solution'], true)) {
+            return false;
+        }
+        if ((bool)$row['is_private']) {
+            return self::privateAllowed($kind);
+        }
+        if ((int)$row['users_id'] === self::user()) {
+            return true;
+        }
+        return match ($kind) {
+            'followup' => Session::haveRight('followup', ITILFollowup::SEEPUBLIC),
+            'task' => Session::haveRight('task', TicketTask::SEEPUBLIC),
+            'solution' => ITILSolution::canView(),
+        };
+    }
+
+    public static function admin(): bool
+    {
+        return \Plugin::isPluginActive('scheduledsend') && self::user() > 0 && !Session::isCron() && !Session::isRightChecksDisabled()
+            && Session::getCurrentInterface() === 'central' && Session::haveRight('profile', UPDATE) && Session::haveRight('config', UPDATE);
+    }
+    public static function asAuthor(array $row, callable $operation): mixed
+    {
+        $previous = $_SESSION;
+        try {
+            if (Session::isRightChecksDisabled()) { throw new RuntimeException('Unsafe right context.'); }
+            $user = new User();
+            if (!$user->getFromDB((int)$row['users_id']) || !$user->isActive() || (int)$user->fields['is_deleted'] !== 0
+                || (!empty($user->fields['begin_date']) && $user->fields['begin_date'] > date('Y-m-d H:i:s'))
+                || (!empty($user->fields['end_date']) && $user->fields['end_date'] <= date('Y-m-d H:i:s'))) {
+                throw new RuntimeException('Author unavailable.');
+            }
+            // No web login, token or credentials. Rebuild a narrow in-process context from the database.
+            $_SESSION = ['glpiID' => (int)$row['users_id'], 'glpiname' => $user->fields['name'],
+                'glpidefault_entity' => (int)$row['entities_id'], 'glpi_currenttime' => date('Y-m-d H:i:s'),
+                'glpi_use_mode' => Session::NORMAL_MODE, 'glpilanguage' => $previous['glpilanguage'] ?? 'en_GB',
+                'glpiset_solution_tech' => false,
+                'glpi_plugins' => $previous['glpi_plugins'] ?? [], 'MESSAGE_AFTER_REDIRECT' => []];
+            $profile = (int)$row['profiles_id'];
+            $entity = (int)$row['entities_id'];
+            Session::initEntityProfiles((int)$row['users_id']);
+            // Explicitly check recursive grants: changeActiveEntities alone is not sufficient.
+            $grants = $_SESSION['glpiprofiles'][$profile]['entities'] ?? [];
+            $ancestors = getAncestorsOf('glpi_entities', $entity);
+            $valid = false;
+            foreach ($grants as $grant) {
+                if ((int)$grant['id'] === $entity || ((int)$grant['is_recursive'] === 1 && in_array((int)$grant['id'], array_map('intval', $ancestors), true))) { $valid = true; }
+            }
+            if (!$valid) { throw new RuntimeException('Author entity access revoked.'); }
+            Session::changeProfile($profile);
+            if (!Session::changeActiveEntities($entity, false) || self::profile() !== $profile || !self::allowed(CREATE | READ)) {
+                throw new RuntimeException('Author profile revoked.');
+            }
+            return $operation();
+        } finally { $_SESSION = $previous; }
+    }
+}

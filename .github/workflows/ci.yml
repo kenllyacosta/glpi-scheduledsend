@@ -1,0 +1,59 @@
+name: ScheduledSend candidate validation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, libxml, mysqli, fileinfo, mbstring
+          coverage: none
+      - name: PHP syntax
+        run: find src tests -name '*.php' -type f -print0 | xargs -0 -n1 php -l && php -l setup.php && php -l hook.php
+      - name: Composer dev tools and audit
+        run: composer validate --no-check-publish && composer install --no-interaction --prefer-dist && composer audit
+      - name: Business policy and isolated helper tests
+        run: composer qa
+      - name: Shell syntax
+        run: |
+          for f in tools/*.sh; do bash -n "$f"; done
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, libxml, mysqli, fileinfo, mbstring, xml, curl, gd, intl, zip, bz2, sodium
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: PHP CodeSniffer (release gate)
+        run: composer style
+      - name: Obtain exact GLPI source for static class discovery
+        if: always()
+        run: |
+          git clone --depth 1 --branch 12.0.3 https://github.com/glpi-project/glpi.git "$RUNNER_TEMP/glpi"
+          composer --working-dir="$RUNNER_TEMP/glpi" install --no-dev --no-interaction --prefer-dist
+      - name: PHPStan with GLPI core symbols (release gate)
+        if: always()
+        run: |
+          test -f "$RUNNER_TEMP/glpi/vendor/autoload.php"
+          printf 'parameters:\n    scanDirectories:\n        - %s/glpi/src\n    bootstrapFiles:\n        - %s/glpi/vendor/autoload.php\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/scheduledsend-phpstan.neon"
+          vendor/bin/phpstan analyse --level=1 --configuration="$RUNNER_TEMP/scheduledsend-phpstan.neon" src setup.php hook.php --no-progress --memory-limit=1G
+  package:
+    needs: [checks, quality]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/build-release.sh "$RUNNER_TEMP/scheduledsend-package"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-runtime
+          path: ${{ runner.temp }}/scheduledsend-package/

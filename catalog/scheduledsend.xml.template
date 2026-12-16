@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEMPLATE ONLY: replace placeholders and verify accepted catalog state before submitting. -->
+<root>
+  <name>ScheduledSend</name>
+  <key>scheduledsend</key>
+  <state>__REVIEWED_CATALOG_STATE__</state>
+  <logo>https://raw.githubusercontent.com/__OWNER__/glpi-scheduledsend/main/catalog/scheduledsend.png</logo>
+  <description>
+    <short>
+      <en>Schedule ticket follow-ups, tasks and solutions.</en>
+      <es>Programa seguimientos, tareas y soluciones de tickets.</es>
+      <fr>Planifier les suivis, tâches et solutions des tickets.</fr>
+    </short>
+    <long>
+      <en>Schedule ticket communications, apply entity policies and use native GLPI automatic actions. Consult authorized metadata and audit reports.</en>
+      <es>Programa comunicaciones de tickets con políticas por entidad y acciones automáticas nativas. Consulta metadatos autorizados y auditoría.</es>
+      <fr>Planifiez les communications des tickets avec les politiques par entité et les actions automatiques natives. Consultez les métadonnées autorisées et les audits.</fr>
+    </long>
+  </description>
+  <homepage>https://github.com/__OWNER__/glpi-scheduledsend</homepage>
+  <download>https://github.com/__OWNER__/glpi-scheduledsend/releases</download>
+  <issues>https://github.com/__OWNER__/glpi-scheduledsend/issues</issues>
+  <readme>https://raw.githubusercontent.com/__OWNER__/glpi-scheduledsend/main/README.md</readme>
+  <authors><author>ASOTECH</author></authors>
+  <versions>
+    <version>
+      <num>__APPROVED_VERSION__</num>
+      <compatibility>12.0.3</compatibility>
+      <download_url>https://github.com/__OWNER__/glpi-scheduledsend/releases/download/__TAG__/scheduledsend-__APPROVED_VERSION__.tar.gz</download_url>
+    </version>
+  </versions>
+  <langs><lang>en_GB</lang><lang>es_ES</lang><lang>fr_FR</lang></langs>
+  <license>GPL-3.0-or-later</license>
+  <tags><en><tag>ticket</tag><tag>automation</tag></en><es><tag>ticket</tag><tag>automatización</tag></es><fr><tag>ticket</tag><tag>automatisation</tag></fr></tags>
+  <!-- Add synthetic/sanitized screenshots after lab validation. -->
+</root>

@@ -1,0 +1,4 @@
+# Marketplace preparation (not submitted)
+The source checkout catalog directory contains a **template only**, not an active listing. Confirm repository owner, final version/tag, accepted catalog state and direct asset URL. Complete screenshots with synthetic data, license/author and compatibility metadata. Review GLPI current technical requirements, code standards, Twig, DBAL and exceptions for static DDL and ticket locking SELECT FOR UPDATE; do not weaken locking to satisfy a superficial compliance check. Obtain approved CI, security/compatibility review and complete acceptance. Submit only once ASOTECH authorizes it; GLPI decides approval. Verify install/update from Marketplace separately.
+
+References: https://glpi-developer-documentation.readthedocs.io/en/master/plugins/tutorial.html and https://plugins.glpi-project.org/.

@@ -1,0 +1,32 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% autoescape 'html' %}
+<section class="card">
+    <header class="card-header"><h3 class="card-title">{{ labels['Entity scheduling policy'] }}</h3></header>
+    <div class="card-body">
+        <form method="post" action="{{ action_url }}">
+            <input type="hidden" name="ss_token" value="{{ token }}">
+            <input type="hidden" name="entity_id" value="{{ entity_id }}">
+            <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="enabled" value="1" {% if settings.enabled %}checked{% endif %}><span class="form-check-label">{{ labels['Enable scheduled sends'] }}</span></label>
+            <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="attachments_enabled" value="1" {% if settings.attachments_enabled %}checked{% endif %}><span class="form-check-label">{{ labels['Enable public attachments (local scanner required)'] }}</span></label>
+            <div class="row g-3 mt-2">
+                {% for item in [['retry_limit','Maximum safe retries',0,3],['retry_delay','Retry interval (seconds)',60,3600],['max_pending_days','Maximum pending days',1,365],['calendar_id','GLPI calendar ID (0 = none)',0,2147483647]] %}
+                    <div class="col-md-6">
+                        <label class="form-label" for="ss-setting-{{ item[0] }}">{{ labels[item[1]] }}</label>
+                        <input class="form-control" id="ss-setting-{{ item[0] }}" name="{{ item[0] }}" type="number" min="{{ item[2] }}" max="{{ item[3] }}" value="{{ attribute(settings, item[0]) }}" required>
+                    </div>
+                {% endfor %}
+                <div class="col-md-6">
+                    <label class="form-label" for="ss-policy">{{ labels['Default policy when ticket changes'] }}</label>
+                    <select id="ss-policy" name="change_policy" class="form-select">
+                        {% for value,label in {'suspend':'Suspend','cancel':'Cancel','publish':'Publish if otherwise eligible'} %}
+                            <option value="{{ value }}" {% if settings.change_policy == value %}selected{% endif %}>{{ labels[label] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <p class="form-hint mt-3">{{ labels['Policy applies to this entity only. Risky changes always block delivery.'] }}</p>
+            <button class="btn btn-primary mt-3" type="submit">{{ labels['Save settings'] }}</button>
+        </form>
+    </div>
+</section>
+{% endautoescape %}

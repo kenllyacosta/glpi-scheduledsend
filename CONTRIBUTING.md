@@ -1,0 +1,2 @@
+# Contributing
+Use small reviewed pull requests; never modify GLPI core. Use synthetic data and an isolated GLPI 12.0.3 environment. Preserve permissions, privacy, transaction integrity, migration and compatibility; add tests for every behavior change. Use the CI workflow, PHP lint, Composer QA, PHPCS, PHPStan and dependency audit; see docs/TESTING.md. Do not submit private evidence. Report vulnerabilities through SECURITY.md. The project uses GPL-3.0-or-later. No contributor agreement beyond the project license is assumed.

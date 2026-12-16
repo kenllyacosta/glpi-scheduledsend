@@ -1,0 +1,248 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends 'layout/page_skeleton.html.twig' %}
+{% set title = labels['ScheduledSend reports'] %}
+{% set menu = ['plugins', 'glpiplugin\\scheduledsend\\reportmenu'] %}
+
+{% macro group_table(rows, labels, group) %}
+    <section class="card h-100">
+        <header class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title">{{ group }}</h3>
+            <span class="small text-muted">{{ labels['Top 20 by volume'] }}</span>
+        </header>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead><tr>
+                    <th scope="col">ID</th><th scope="col">{{ labels['Total'] }}</th>
+                    <th scope="col">{{ labels['Published'] }}</th><th scope="col">{{ labels['Pending'] }}</th>
+                    <th scope="col">{{ labels['Failed'] }}</th>
+                </tr></thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr><td>{{ row.id }}</td><td>{{ row.total }}</td><td>{{ row.published }}</td><td>{{ row.pending }}</td><td>{{ row.failed }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-muted">{{ labels['No matching authorized sends.'] }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endmacro %}
+
+{% block content %}
+{% autoescape 'html' %}
+<div class="d-flex flex-column gap-3 mt-2 mb-4">
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h1 class="h2 mb-0">{{ labels['ScheduledSend reports'] }}</h1>
+        <div class="d-flex align-items-center gap-2">
+            {% if allow_audit %}
+                <a class="btn {{ not audit ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ links.sends }}">
+                    <i class="ti ti-chart-bar me-1" aria-hidden="true"></i>{{ labels['Dashboard and inbox'] }}
+                </a>
+                <a class="btn {{ audit ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ links.audit }}">
+                    <i class="ti ti-history me-1" aria-hidden="true"></i>{{ labels['Audit'] }}
+                </a>
+            {% endif %}
+            <a class="btn btn-outline-secondary" href="{{ links.csv }}">
+                <i class="ti ti-download me-1" aria-hidden="true"></i>{{ labels['CSV export'] }}
+            </a>
+        </div>
+    </header>
+
+    <section class="card">
+        <div class="card-body">
+            <form method="get" action="{{ url }}">
+                <input type="hidden" name="mode" value="{{ filters.mode }}">
+                <div class="row g-3 align-items-end">
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-from">{{ labels['From date (UTC)'] }}</label>
+                        <input type="date" required class="form-control" id="ss-report-from" name="from" value="{{ filters.from }}">
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-to">{{ labels['To date (UTC)'] }}</label>
+                        <input type="date" required class="form-control" id="ss-report-to" name="to" value="{{ filters.to }}">
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-state">{{ labels['State'] }}</label>
+                        <select class="form-select" id="ss-report-state" name="state">
+                            <option value="">{{ labels['All'] }}</option>
+                            {% for id, label in states %}
+                                <option value="{{ id }}" {{ filters.state == id ? 'selected' }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-kind">{{ labels['Type'] }}</label>
+                        <select class="form-select" id="ss-report-kind" name="kind">
+                            <option value="">{{ labels['All'] }}</option>
+                            {% for id, label in kinds %}
+                                <option value="{{ id }}" {{ filters.kind == id ? 'selected' }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% if allow_all %}
+                        <div class="col-12 col-lg-2">
+                            <label class="form-label" for="ss-report-scope">{{ labels['Scope'] }}</label>
+                            <select class="form-select" name="scope" id="ss-report-scope">
+                                <option value="own">{{ labels['My sends'] }}</option>
+                                <option value="all" {{ filters.scope == 'all' ? 'selected' }}>{{ labels['All authorized sends'] }}</option>
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-sort">{{ labels['Sort by'] }}</label>
+                        <select class="form-select" id="ss-report-sort" name="sort">
+                            <option value="newest">{{ labels['Newest first'] }}</option>
+                            <option value="oldest" {{ filters.sort == 'oldest' ? 'selected' }}>{{ labels['Oldest first'] }}</option>
+                            {% if not audit %}<option value="due" {{ filters.sort == 'due' ? 'selected' }}>{{ labels['Due date'] }}</option>{% endif %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="ss-report-message">{{ labels['Message ID'] }}</label>
+                        <input class="form-control" type="number" min="1" step="1" name="message" id="ss-report-message" value="{{ filters.message ?? '' }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="ss-report-ticket">{{ labels['Ticket ID'] }}</label>
+                        <input class="form-control" type="number" min="1" step="1" name="ticket" id="ss-report-ticket" value="{{ filters.ticket ?? '' }}">
+                    </div>
+                    {% if allow_all %}
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="ss-report-author">{{ labels['Author ID'] }}</label>
+                            <input class="form-control" type="number" min="1" step="1" name="author" id="ss-report-author" value="{{ filters.author ?? '' }}">
+                        </div>
+                    {% endif %}
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="ss-report-entity">{{ labels['Entity ID'] }}</label>
+                        <input class="form-control" type="number" min="0" step="1" name="entity" id="ss-report-entity" value="{{ filters.entity ?? '' }}">
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                    <div class="form-hint">{{ labels['Dates filter creation time, inclusive, in UTC.'] }}</div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a class="btn btn-outline-secondary" href="{{ url }}?mode={{ filters.mode }}">{{ labels['Reset filters'] }}</a>
+                        <button class="btn btn-primary" type="submit"><i class="ti ti-filter me-1" aria-hidden="true"></i>{{ labels['Apply filters'] }}</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    {% if not audit %}
+        <div class="row row-cards">
+            {% for item in [
+                {label: labels['Visible in this selection'], value: metrics.total, icon: 'ti ti-list-details', color: 'text-primary'},
+                {label: labels['Pending'], value: metrics.states.pending, icon: 'ti ti-clock', color: 'text-warning'},
+                {label: labels['Waiting for retry'], value: metrics.states.retry_wait, icon: 'ti ti-refresh', color: 'text-warning'},
+                {label: labels['Published'], value: metrics.states.published, icon: 'ti ti-check', color: 'text-success'},
+                {label: labels['Failed'], value: metrics.states.failed, icon: 'ti ti-alert-circle', color: 'text-danger'},
+                {label: labels['Cancelled'], value: metrics.states.cancelled, icon: 'ti ti-x', color: 'text-muted'},
+                {label: labels['Suspended'], value: metrics.states.suspended, icon: 'ti ti-player-pause', color: 'text-warning'},
+                {label: labels['Processing'], value: metrics.states.processing, icon: 'ti ti-loader', color: 'text-primary'},
+                {label: labels['Reconciled'], value: metrics.states.reconciled, icon: 'ti ti-history', color: 'text-muted'},
+                {label: labels['Late publications (>60 s)'], value: metrics.late, icon: 'ti ti-clock-exclamation', color: 'text-warning'},
+                {label: labels['Average delay (seconds)'], value: metrics.average_delay ?? '—', icon: 'ti ti-clock-hour-4', color: 'text-primary'},
+                {label: labels['Publication success rate'], value: metrics.success_rate is not null ? (metrics.success_rate ~ ' %') : '—', icon: 'ti ti-chart-line', color: 'text-success'}
+            ] %}
+                <div class="col-6 col-md-4 col-xl-3">
+                    <section class="card h-100">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <div class="text-muted small">{{ item.label }}</div>
+                                <i class="{{ item.icon }} {{ item.color }}" aria-hidden="true"></i>
+                            </div>
+                            <div class="h2 mt-2 mb-0">{{ item.value }}</div>
+                        </div>
+                    </section>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="small text-muted">{{ labels['Published / (published + failed + reconciled).'] }}</div>
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">{{ _self.group_table(metrics.authors, labels, labels['Distribution by author']) }}</div>
+            <div class="col-12 col-lg-6">{{ _self.group_table(metrics.entities, labels, labels['Distribution by entity']) }}</div>
+        </div>
+    {% endif %}
+
+    <section class="card">
+        <header class="card-header d-flex flex-wrap align-items-center justify-content-between">
+            <div>
+                <h3 class="card-title">{{ audit ? labels['Audit'] : labels['Send list'] }}</h3>
+                <span class="small text-muted">{{ labels['Rows'] }}: {{ result.total }}</span>
+            </div>
+            <div class="small text-muted">{{ labels['Only ticket and entity metadata accessible to your current profile is shown.'] }}</div>
+        </header>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                {% if audit %}
+                    <thead><tr>
+                        <th scope="col">{{ labels['Event ID'] }}</th>
+                        <th scope="col">{{ labels['Message ID'] }}</th>
+                        <th scope="col">{{ labels['Ticket ID'] }}</th>
+                        <th scope="col">{{ labels['Entity ID'] }}</th>
+                        <th scope="col">{{ labels['Actor ID'] }}</th>
+                        <th scope="col">{{ labels['Operation'] }}</th>
+                        <th scope="col">{{ labels['At (UTC)'] }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in result.rows %}
+                            <tr>
+                                <td>#{{ row.id }}</td><td>#{{ row.messages_id }}</td>
+                                <td><a href="{{ ticket_url ~ row.tickets_id }}">#{{ row.tickets_id }}</a></td>
+                                <td>{{ row.entities_id }}</td><td>{{ row.users_id > 0 ? row.users_id : labels['System'] }}</td>
+                                <td>{{ row.event }}</td><td class="text-nowrap">{{ row.at_utc }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td class="text-muted" colspan="7">{{ labels['No matching authorized events.'] }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                {% else %}
+                    <thead><tr>
+                        <th scope="col">{{ labels['Message ID'] }}</th>
+                        <th scope="col">{{ labels['Ticket ID'] }}</th>
+                        <th scope="col">{{ labels['Type'] }}</th>
+                        <th scope="col">{{ labels['State'] }}</th>
+                        <th scope="col">{{ labels['Author ID'] }}</th>
+                        <th scope="col">{{ labels['Entity ID'] }}</th>
+                        <th scope="col">{{ labels['Visibility'] }}</th>
+                        <th scope="col">{{ labels['Created (UTC)'] }}</th>
+                        <th scope="col">{{ labels['Scheduled (UTC)'] }}</th>
+                        <th scope="col">{{ labels['Published (UTC)'] }}</th>
+                        <th scope="col">{{ labels['Last update (UTC)'] }}</th>
+                        <th scope="col">{{ labels['Next attempt (UTC)'] }}</th>
+                        <th scope="col">{{ labels['Attempts'] }}</th>
+                        <th scope="col">{{ labels['Native item ID'] }}</th>
+                        <th scope="col">{{ labels['Reason'] }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in result.rows %}
+                            <tr>
+                                <td>#{{ row.id }}</td><td><a href="{{ ticket_url ~ row.tickets_id }}">#{{ row.tickets_id }}</a></td>
+                                <td>{{ kinds[row.kind] }}</td>
+                                <td><span class="badge {{ row.state == 'published' ? 'bg-success text-white' : (row.state == 'failed' ? 'bg-danger text-white' : (row.state in ['pending','processing','retry_wait','suspended'] ? 'bg-warning text-dark' : 'bg-secondary text-white')) }}">{{ states[row.state] }}</span></td>
+                                <td>{{ row.users_id }}</td><td>{{ row.entities_id }}</td>
+                                <td>{{ row.is_private ? labels['Private'] : labels['Public'] }}</td>
+                                <td class="text-nowrap">{{ row.created_utc }}</td>
+                                <td class="text-nowrap">{{ row.due_utc }}</td>
+                                <td class="text-nowrap">{{ row.published_utc ?? '—' }}</td>
+                                <td class="text-nowrap">{{ row.updated_utc }}</td>
+                                <td class="text-nowrap">{{ row.next_attempt_utc ?? '—' }}</td>
+                                <td>{{ row.attempts }}</td><td>{{ row.native_id ?? '—' }}</td>
+                                <td>{{ row.reason_text }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td class="text-muted" colspan="15">{{ labels['No matching authorized sends.'] }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                {% endif %}
+            </table>
+        </div>
+        <footer class="card-footer d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{{ labels['Page'] }} {{ result.page }} / {{ result.pages }}</span>
+            <nav aria-label="{{ labels['Page'] }}" class="d-flex gap-2">
+                {% if result.page > 1 %}<a href="{{ links.previous }}" class="btn btn-outline-primary">{{ labels['Previous'] }}</a>{% endif %}
+                {% if result.page < result.pages %}<a href="{{ links.next }}" class="btn btn-outline-primary">{{ labels['Next'] }}</a>{% endif %}
+            </nav>
+        </footer>
+    </section>
+</div>
+{% endautoescape %}
+{% endblock content %}

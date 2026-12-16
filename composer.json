@@ -1,0 +1,21 @@
+{
+  "name": "asotech/glpi-scheduledsend",
+  "description": "Scheduled ticket publications for GLPI",
+  "type": "glpi-plugin",
+  "license": "GPL-3.0-or-later",
+  "require": {"php": ">=8.3", "ext-dom": "*", "ext-fileinfo": "*", "ext-mysqli": "*"},
+  "require-dev": {"phpstan/phpstan": "^2.3", "squizlabs/php_codesniffer": "^3.13"},
+  "config": {"sort-packages": true, "allow-plugins": false},
+  "scripts": {
+    "qa": [
+      "@php tests/run.php",
+      "@php tests/ui.php",
+      "@php tests/core-rc.php",
+      "@php tests/forms-rc.php",
+      "@php tests/calendar-settings.php",
+      "@php tests/attachments-rc.php",
+      "@php tests/reports-rc.php"
+    ],
+    "style": "phpcs --standard=PSR12 --extensions=php src setup.php hook.php"
+  }
+}

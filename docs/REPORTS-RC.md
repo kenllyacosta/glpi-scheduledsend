@@ -1,0 +1,22 @@
+# Dashboard, bandeja y auditoría (0.9.0-rc)
+
+- Menú **Plugins → Reportes de envíos programados**; requiere el derecho `READ` de ScheduledSend y sesión central de GLPI. El controlador GET vuelve a verificar derechos; el menú no constituye una autorización.
+- Por defecto, alcance **Mis envíos**, últimos 30 días de creación en UTC. Filtros por ID de envío, ticket, autor (en alcance global), entidad, tipo, estado y fecha; orden por antigüedad o fecha programada; 25 filas por página.
+- Para consultar los metadatos de otros autores se necesita el permiso nuevo **Consultar metadatos de envíos autorizados de otros técnicos** (2048), además de administración nativa de configuración y perfiles. Para auditoría, **Consultar metadatos de auditoría** (4096), administración nativa y permiso de lectura; combinar ambos permisos para auditar otros autores. Los nuevos derechos no se conceden por actualización. Un técnico ordinario con READ puede ver su bandeja y exportar sus propios metadatos autorizados.
+- Cada fila verifica propiedad (o alcance global explícito), entidades activas, autorización de ticket nativo, entidad actual del ticket, visibilidad privada según tipo de publicación y lectura. La autorización del reporte no habilita consulta de cuerpos ni adjuntos de otros autores. Los indicadores, distribución, paginación, auditoría y CSV provienen exclusivamente de las filas autorizadas. Auditoría no contiene cuerpos ni archivos.
+- CSV de metadatos solamente, sin encabezados ni cuerpo del ticket; protege fórmulas de hoja de cálculo (incluidas variantes con espacios, controles y formatos Unicode). CSV de auditoría utiliza los mismos derechos/filtros que HTML. Respuesta privada sin caché.
+- Límite de selección 10 000 envíos autorizados y 20 000 eventos autorizados; las fechas abarcan como máximo 366 días. Si se supera el límite, estrechar filtros. No se devuelven métricas parciales ni totales de registros no autorizados. Los eventos de auditoría corresponden a los envíos capturados por los filtros de creación, no a un filtro independiente de fecha de evento.
+- Retraso: segundos positivos entre fecha programada y publicación; publicaciones tardías: retraso superior al intervalo por defecto de 60 s. Tasa de éxito: publicados / (publicados + fallidos + reconciliados). No se incluyen pendientes, suspendidos, cancelados ni en espera de reintento en el denominador; reconciliados cuentan como resultado no confirmado. Distribuciones por autor y entidad, 20 primeros por volumen. Todos los tiempos se muestran expresamente UTC.
+- La ruta directa prevista es `/plugins/scheduledsend/report` (seguir el prefijo de GLPI si está en subdirectorio). La instalación en Marketplace, nombre del menú, compatibilidad y comportamiento Twig se validan en GLPI 12.0.3 real antes de liberar.
+
+## Checklist de regresión en laboratorio
+
+1. Desde el checkout de fuentes, ejecutar `php tests/reports-rc.php` como prueba aislada de filtros, paginación, agregación, permisos simulados y CSV. No carga GLPI.
+2. Instalar el candidato; probar menú en claro/oscuro y EN/ES/FR. Confirmar acceso tras recargar sesión y cambio de perfil/entidad.
+3. Iniciar como autor ordinario: obtener dashboard y CSV propios, intentar directamente `?scope=all` y `?mode=audit`; deben responder 403. Intentar filtrar IDs ajenos, entidades fuera de contexto y tickets no legibles: no aparecen filas/contadores.
+4. Super-Admin sin bits nuevos: misma denegación. Administrador con 2048/4096: comprobar que se limita a entidad activa/tickets legibles/derechos nativos de privacidad, incluso ante URLs manipuladas. Una tarea privada exige derecho nativo de tarea, no solo de seguimiento.
+5. Confirmar métricas con IDs conocidos y consultas de solo lectura y verificar que las exportaciones nunca contienen payload o archivos. Cambiar ticket de entidad, revocar acceso, eliminar ticket y repetir consultas.
+6. Comprobar filtros inválidos, fechas fuera de rango, números no válidos, paginación y formatos CSV. Confirmar que ningún contenido comienza con fórmula interpretada por el programa de hoja de cálculo.
+7. Ensayo de carga representativa: revisar tiempos de respuesta y consultas. La implementación prioriza controles nativos por ticket sobre agregados SQL globales; para conjuntos grandes debe medirse en el entorno real.
+
+**Evidencia actual:** Ver QA-SUMMARY.md: alcances, exportaciones y aislamiento HTTP aprobados; validación visual y rendimiento pendientes.

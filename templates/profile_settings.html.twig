@@ -1,0 +1,24 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% autoescape 'html' %}
+    {% if not central %}
+        <div class="alert alert-info">{{ not_central }}</div>
+    {% else %}
+        <section class="card mb-3">
+            <header class="card-header"><h3 class="card-title">{{ title }}</h3></header>
+            <div class="card-body">
+                <form method="post" action="{{ action_url }}">
+                    <input type="hidden" name="action" value="profile">
+                    <input type="hidden" name="ss_token" value="{{ token }}">
+                    <input type="hidden" name="profile" value="{{ profile_id }}">
+                    {% for entry in entries %}
+                        <label class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="right_{{ entry.bit }}" value="1" {% if entry.checked %}checked{% endif %}>
+                            <span class="form-check-label">{{ entry.label }}</span>
+                        </label>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary mt-3">{{ save }}</button>
+                </form>
+            </div>
+        </section>
+    {% endif %}
+{% endautoescape %}

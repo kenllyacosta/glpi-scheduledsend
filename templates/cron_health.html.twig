@@ -1,0 +1,18 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% autoescape 'html' %}
+<section class="card p-3 mt-3">
+    <h3>{{ title }}</h3>
+    {% if registered %}
+        <p><span class="badge {{ healthy ? 'bg-success text-white' : 'bg-warning text-dark' }}">{{ state }}</span>
+            {% if stale %}<span class="badge bg-warning text-dark">{{ stale_label }}</span>{% endif %}
+        </p>
+        <dl class="row mb-0">
+            {% for label, value in metadata %}
+                <dt class="col-sm-4">{{ label }}</dt><dd class="col-sm-8">{{ value }}</dd>
+            {% endfor %}
+        </dl>
+    {% else %}
+        <p class="text-danger">{{ unknown }}</p>
+    {% endif %}
+</section>
+{% endautoescape %}

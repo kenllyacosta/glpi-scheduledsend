@@ -1,0 +1,2 @@
+# Roadmap
+0.1.0: follow-up MVP; 0.1.1: UX and recovery baseline; 0.2–0.4: integrated in 0.9.0-rc.1 (not separately released); 0.9.0-rc.1: laboratory-tested public prerelease candidate; 1.0.0: stable acceptance after remaining QA/CI/compatibility and deployment safeguards. Future: per-type switches, private attachments/inline images, automated retention, expanded compatibility, performance/coverage testing. Marketplace approval is external.
