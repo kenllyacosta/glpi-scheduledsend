@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 /** New administrative labels, separate from the existing ticket UI catalog. */
@@ -28,7 +30,9 @@ final class ReleaseLabels
     public static function get(string $key): string
     {
         $lang = strtolower(substr((string)($_SESSION['glpilanguage'] ?? 'en'), 0, 2));
-        $i = match ($lang) { 'es' => 0, 'fr' => 1, default => null };
+        $i = match ($lang) {
+            'es' => 0, 'fr' => 1, default => null
+        };
         return $i !== null ? (self::LABELS[$key][$i] ?? I18n::t($key)) : I18n::t($key);
     }
     public static function settings(): array

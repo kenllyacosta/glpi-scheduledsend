@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use DateTimeImmutable;
@@ -41,8 +43,10 @@ final class Reports
     {
         $entities = [];
         foreach (($_SESSION['glpiactiveentities'] ?? []) as $entity) {
-            if ((is_int($entity) || (is_string($entity) && ctype_digit($entity)))
-                && (int)$entity >= 0 && Session::haveAccessToEntity((int)$entity)) {
+            if (
+                (is_int($entity) || (is_string($entity) && ctype_digit($entity)))
+                && (int)$entity >= 0 && Session::haveAccessToEntity((int)$entity)
+            ) {
                 $entities[(int)$entity] = (int)$entity;
             }
         }
@@ -52,9 +56,11 @@ final class Reports
     /** @return list<array<string, mixed>> */
     public function sends(array $filters): array
     {
-        if (!Access::allowed(READ)
+        if (
+            !Access::allowed(READ)
             || ($filters['scope'] === 'all' && !self::canViewAll())
-            || ($filters['mode'] === 'audit' && !self::canAudit())) {
+            || ($filters['mode'] === 'audit' && !self::canAudit())
+        ) {
             throw new RuntimeException('Forbidden.');
         }
         $entities = self::activeEntities();
@@ -74,13 +80,15 @@ final class Reports
                 $batchWhere[] = ['id' => ['<', $cursor]];
             }
             $count = 0;
-            foreach ($DB->request([
+            foreach (
+                $DB->request([
                 'FROM' => Repository::TABLE,
                 'SELECT' => self::SEND_COLUMNS,
                 'WHERE' => $batchWhere,
                 'ORDER' => ['id DESC'],
                 'LIMIT' => self::BATCH,
-            ]) as $row) {
+                ]) as $row
+            ) {
                 ++$count;
                 $cursor = (int)$row['id'];
                 if (!$this->canRead($row, $owner, $all, $entities, $ticketCache)) {
@@ -106,17 +114,19 @@ final class Reports
     private function canRead(array $row, int $owner, bool $all, array $entities, array &$ticketCache): bool
     {
         $entity = (int)$row['entities_id'];
-        if (!in_array($entity, $entities, true)
+        if (
+            !in_array($entity, $entities, true)
             || (!$all && (int)$row['users_id'] !== $owner)
             || !in_array($row['kind'], ReportFilter::KINDS, true)
-            || !in_array($row['state'], ReportFilter::STATES, true)) {
+            || !in_array($row['state'], ReportFilter::STATES, true)
+        ) {
             return false;
         }
         try {
             if (!Access::canReadRow($row)) {
                 return false;
             }
-            $key = $entity.':'.(int)$row['tickets_id'];
+            $key = $entity . ':' . (int)$row['tickets_id'];
             if (!array_key_exists($key, $ticketCache)) {
                 // Bound memoization for large reports.
                 if (count($ticketCache) >= 2048) {
@@ -181,13 +191,15 @@ final class Reports
                     $where['id'] = ['<', $cursor];
                 }
                 $count = 0;
-                foreach ($DB->request([
+                foreach (
+                    $DB->request([
                     'FROM' => Repository::AUDIT,
                     'SELECT' => self::EVENT_COLUMNS,
                     'WHERE' => $where,
                     'ORDER' => ['id DESC'],
                     'LIMIT' => self::BATCH,
-                ]) as $row) {
+                    ]) as $row
+                ) {
                     ++$count;
                     $cursor = (int)$row['id'];
                     $message = $index[(int)$row['messages_id']] ?? null;
@@ -294,11 +306,13 @@ final class Reports
             return '';
         }
         $value = (string)$value;
-        if (preg_match('/^[\s\p{Z}\p{Cf}\p{Cc}]*[=+\-@＝＋－＠]/u', $value) === 1
+        if (
+            preg_match('/^[\s\p{Z}\p{Cf}\p{Cc}]*[=+\-@＝＋－＠]/u', $value) === 1
             || preg_match('/^[\x00-\x20]*[=+\-@]/', $value) === 1
             || preg_match('/^[\x00-\x1f]/', $value) === 1
-            || preg_match('//u', $value) !== 1) {
-            return "'".$value;
+            || preg_match('//u', $value) !== 1
+        ) {
+            return "'" . $value;
         }
         return $value;
     }
@@ -321,10 +335,12 @@ final class Reports
                 throw new RuntimeException('Export unavailable.');
             }
             foreach ($rows as $row) {
-                if (fputcsv($stream, array_map(
-                    static fn($key) => self::csvCell($row[$key] ?? null),
-                    $columns,
-                ), ',', '"', '') === false) {
+                if (
+                    fputcsv($stream, array_map(
+                        static fn($key) => self::csvCell($row[$key] ?? null),
+                        $columns,
+                    ), ',', '"', '') === false
+                ) {
                     throw new RuntimeException('Export unavailable.');
                 }
             }

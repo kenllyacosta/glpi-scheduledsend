@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use Session;
@@ -16,12 +18,20 @@ final class Access
 {
     public const RIGHT = 'plugin_scheduledsend';
     public const RECOVER = 1024;
-    public static function profile(): int { return (int)($_SESSION['glpiactiveprofile']['id'] ?? 0); }
-    public static function user(): int { return (int)Session::getLoginUserID(); }
+    public static function profile(): int
+    {
+        return (int)($_SESSION['glpiactiveprofile']['id'] ?? 0);
+    }
+    public static function user(): int
+    {
+        return (int)Session::getLoginUserID();
+    }
     public static function rights(int $profile): int
     {
         global $DB;
-        foreach ($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => ['profiles_id' => $profile, 'name' => self::RIGHT]]) as $row) { return (int)$row['rights']; }
+        foreach ($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => ['profiles_id' => $profile, 'name' => self::RIGHT]]) as $row) {
+            return (int)$row['rights'];
+        }
         return 0;
     }
     public static function allowed(int $right): bool
@@ -33,8 +43,10 @@ final class Access
     public static function ticket(int $id, int $right): Ticket
     {
         $ticket = new Ticket();
-        if (!self::allowed($right) || $id < 1 || !$ticket->getFromDB($id) || (int)$ticket->fields['is_deleted'] !== 0
-            || !Session::haveAccessToEntity((int)$ticket->fields['entities_id']) || !$ticket->can($id, READ)) {
+        if (
+            !self::allowed($right) || $id < 1 || !$ticket->getFromDB($id) || (int)$ticket->fields['is_deleted'] !== 0
+            || !Session::haveAccessToEntity((int)$ticket->fields['entities_id']) || !$ticket->can($id, READ)
+        ) {
             throw new RuntimeException('Access denied or ticket unavailable.');
         }
         return $ticket;
@@ -63,9 +75,11 @@ final class Access
         $kind = $options['kind'];
         $private = $options['is_private'] === 1;
         $settings = EntitySettings::forEntity((int)$ticket->fields['entities_id']);
-        if (!$settings['enabled']
+        if (
+            !$settings['enabled']
             || in_array((int)$ticket->fields['status'], array_merge($ticket->getClosedStatusArray(), $ticket->getSolvedStatusArray()), true)
-            || ($private && !self::privateAllowed($kind))) {
+            || ($private && !self::privateAllowed($kind))
+        ) {
             throw new RuntimeException('Ticket not eligible.');
         }
         // Native solution publication can also solve and send a solution to duplicate-linked tickets.
@@ -137,11 +151,15 @@ final class Access
     {
         $previous = $_SESSION;
         try {
-            if (Session::isRightChecksDisabled()) { throw new RuntimeException('Unsafe right context.'); }
+            if (Session::isRightChecksDisabled()) {
+                throw new RuntimeException('Unsafe right context.');
+            }
             $user = new User();
-            if (!$user->getFromDB((int)$row['users_id']) || !$user->isActive() || (int)$user->fields['is_deleted'] !== 0
+            if (
+                !$user->getFromDB((int)$row['users_id']) || !$user->isActive() || (int)$user->fields['is_deleted'] !== 0
                 || (!empty($user->fields['begin_date']) && $user->fields['begin_date'] > date('Y-m-d H:i:s'))
-                || (!empty($user->fields['end_date']) && $user->fields['end_date'] <= date('Y-m-d H:i:s'))) {
+                || (!empty($user->fields['end_date']) && $user->fields['end_date'] <= date('Y-m-d H:i:s'))
+            ) {
                 throw new RuntimeException('Author unavailable.');
             }
             // No web login, token or credentials. Rebuild a narrow in-process context from the database.
@@ -158,14 +176,20 @@ final class Access
             $ancestors = getAncestorsOf('glpi_entities', $entity);
             $valid = false;
             foreach ($grants as $grant) {
-                if ((int)$grant['id'] === $entity || ((int)$grant['is_recursive'] === 1 && in_array((int)$grant['id'], array_map('intval', $ancestors), true))) { $valid = true; }
+                if ((int)$grant['id'] === $entity || ((int)$grant['is_recursive'] === 1 && in_array((int)$grant['id'], array_map('intval', $ancestors), true))) {
+                    $valid = true;
+                }
             }
-            if (!$valid) { throw new RuntimeException('Author entity access revoked.'); }
+            if (!$valid) {
+                throw new RuntimeException('Author entity access revoked.');
+            }
             Session::changeProfile($profile);
             if (!Session::changeActiveEntities($entity, false) || self::profile() !== $profile || !self::allowed(CREATE | READ)) {
                 throw new RuntimeException('Author profile revoked.');
             }
             return $operation();
-        } finally { $_SESSION = $previous; }
+        } finally {
+            $_SESSION = $previous;
+        }
     }
 }

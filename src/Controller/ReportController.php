@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend\Controller;
 
 use Glpi\Controller\AbstractController;
@@ -32,8 +34,10 @@ final class ReportController extends AbstractController
         }
         $viewAll = Reports::canViewAll();
         $auditAllowed = Reports::canAudit();
-        if (($filters['scope'] === 'all' && !$viewAll)
-            || ($filters['mode'] === 'audit' && !$auditAllowed)) {
+        if (
+            ($filters['scope'] === 'all' && !$viewAll)
+            || ($filters['mode'] === 'audit' && !$auditAllowed)
+        ) {
             return self::problem(403, 'Access denied.');
         }
         $audit = $filters['mode'] === 'audit';
@@ -43,7 +47,7 @@ final class ReportController extends AbstractController
             if ($filters['format'] === 'csv') {
                 return new Response(Reports::csv($rows, $audit), 200, [
                     'Content-Type' => 'text/csv; charset=UTF-8',
-                    'Content-Disposition' => 'attachment; filename="'.($audit ? 'scheduledsend-audit.csv' : 'scheduledsend-sends.csv').'"',
+                    'Content-Disposition' => 'attachment; filename="' . ($audit ? 'scheduledsend-audit.csv' : 'scheduledsend-sends.csv') . '"',
                     'X-Content-Type-Options' => 'nosniff',
                     'Cache-Control' => 'no-store, private',
                 ]);
@@ -62,7 +66,7 @@ final class ReportController extends AbstractController
                 }
                 unset($row);
             }
-            $url = $CFG_GLPI['root_doc'].'/plugins/scheduledsend/report';
+            $url = $CFG_GLPI['root_doc'] . '/plugins/scheduledsend/report';
             $page = $result['page'];
             $links = [
                 'previous' => self::url($url, $filters, ['page' => max(1, $page - 1)]),
@@ -77,7 +81,7 @@ final class ReportController extends AbstractController
                 'kinds' => $kindLabels,
                 'filters' => $filters,
                 'url' => $url,
-                'ticket_url' => $CFG_GLPI['root_doc'].'/front/ticket.form.php?id=',
+                'ticket_url' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
                 'links' => $links,
                 'allow_all' => $viewAll,
                 'allow_audit' => $auditAllowed,
@@ -94,7 +98,7 @@ final class ReportController extends AbstractController
 
     private static function url(string $url, array $filters, array $overrides): string
     {
-        return $url.'?'.http_build_query($overrides + $filters, '', '&', PHP_QUERY_RFC3986);
+        return $url . '?' . http_build_query($overrides + $filters, '', '&', PHP_QUERY_RFC3986);
     }
 
     private static function problem(int $status, string $message): Response

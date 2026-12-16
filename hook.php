@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 use GlpiPlugin\Scheduledsend\Repository;
 use GlpiPlugin\Scheduledsend\Worker;
 use GlpiPlugin\Scheduledsend\Access;
@@ -9,14 +11,20 @@ function plugin_scheduledsend_install(): bool
 {
     global $DB;
     foreach (array_merge(Repository::schema(), Repository::migrations()) as $sql) {
-        if ($DB->doQuery($sql) === false) { return false; }
+        if ($DB->doQuery($sql) === false) {
+            return false;
+        }
     }
-    if (!EntitySettings::install()) { return false; }
+    if (!EntitySettings::install()) {
+        return false;
+    }
     // Preserve pre-existing grants on repeated installation; grant nobody by default.
     foreach ($DB->request(['FROM' => 'glpi_profiles', 'SELECT' => ['id']]) as $profile) {
         $where = ['profiles_id' => (int) $profile['id'], 'name' => Access::RIGHT];
         if (!count($DB->request(['FROM' => 'glpi_profilerights', 'WHERE' => $where]))) {
-            if (!$DB->insert('glpi_profilerights', $where + ['rights' => 0])) { return false; }
+            if (!$DB->insert('glpi_profilerights', $where + ['rights' => 0])) {
+                return false;
+            }
         }
     }
     ProfileRight::cleanAllPossibleRights();

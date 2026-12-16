@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use RuntimeException;
@@ -11,7 +13,7 @@ final class Repository
     public static function schema(): array
     {
         return [
-            'CREATE TABLE IF NOT EXISTS `'.self::TABLE.'` (
+            'CREATE TABLE IF NOT EXISTS `' . self::TABLE . '` (
                 `id` int unsigned NOT NULL AUTO_INCREMENT,
                 `tickets_id` int unsigned NOT NULL,
                 `entities_id` int unsigned NOT NULL,
@@ -33,7 +35,7 @@ final class Repository
                 PRIMARY KEY (`id`), KEY `due` (`state`,`due_utc`,`id`),
                 KEY `owner_ticket` (`users_id`,`tickets_id`,`entities_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
-            'CREATE TABLE IF NOT EXISTS `'.self::AUDIT.'` (
+            'CREATE TABLE IF NOT EXISTS `' . self::AUDIT . '` (
                 `id` int unsigned NOT NULL AUTO_INCREMENT,
                 `messages_id` int unsigned NOT NULL,
                 `entities_id` int unsigned NOT NULL,
@@ -48,32 +50,34 @@ final class Repository
     public static function migrations(): array
     {
         return [
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `body_format` varchar(8) NOT NULL DEFAULT 'text'",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `schedule_zone` varchar(64) NOT NULL DEFAULT 'America/Santo_Domingo'",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `reviewed_by` int unsigned DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `reviewed_utc` datetime DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `reviewed_followup_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `kind` varchar(16) NOT NULL DEFAULT 'followup'",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `native_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `last_native_id` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `reviewed_native_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `task_duration` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `change_policy` varchar(16) NOT NULL DEFAULT 'suspend'",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `max_retries` tinyint unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `retry_delay` int unsigned NOT NULL DEFAULT 60",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `next_attempt_utc` datetime DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `attachments` mediumtext DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD COLUMN IF NOT EXISTS `attachments_summary` text DEFAULT NULL",
-            "ALTER TABLE `".self::TABLE."` ADD INDEX IF NOT EXISTS `due_retry` (`state`,`next_attempt_utc`,`due_utc`,`id`)",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `body_format` varchar(8) NOT NULL DEFAULT 'text'",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `schedule_zone` varchar(64) NOT NULL DEFAULT 'America/Santo_Domingo'",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_by` int unsigned DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_utc` datetime DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_followup_id` int unsigned DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `kind` varchar(16) NOT NULL DEFAULT 'followup'",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `native_id` int unsigned DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `last_native_id` int unsigned NOT NULL DEFAULT 0",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_native_id` int unsigned DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `task_duration` int unsigned NOT NULL DEFAULT 0",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `change_policy` varchar(16) NOT NULL DEFAULT 'suspend'",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `max_retries` tinyint unsigned NOT NULL DEFAULT 0",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `retry_delay` int unsigned NOT NULL DEFAULT 60",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `next_attempt_utc` datetime DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments` mediumtext DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments_summary` text DEFAULT NULL",
+            "ALTER TABLE `" . self::TABLE . "` ADD INDEX IF NOT EXISTS `due_retry` (`state`,`next_attempt_utc`,`due_utc`,`id`)",
         ];
     }
     /** A DB-session advisory lock spans the durable claim and the native publication. */
     public function withMessageLock(int $id, callable $operation): bool
     {
         global $DB;
-        if ($id < 1) { throw new RuntimeException('Invalid message ID.'); }
+        if ($id < 1) {
+            throw new RuntimeException('Invalid message ID.');
+        }
         // Official GLPI DB API prefixes the lock name with the database name.
-        $key = 'scheduledsend:'.$id;
+        $key = 'scheduledsend:' . $id;
         if (!$DB->getLock($key)) {
             return false;
         }
@@ -98,11 +102,13 @@ final class Repository
             throw new RuntimeException('Invalid ticket lock identifier.');
         }
         try {
-            $result = $DB->doQuery('SELECT id FROM glpi_tickets WHERE id = '.$id.' FOR UPDATE');
+            $result = $DB->doQuery('SELECT id FROM glpi_tickets WHERE id = ' . $id . ' FOR UPDATE');
         } catch (\Throwable $error) {
             // Inspect DB errno immediately; the subsequent rollback clears the driver error.
-            if (($error instanceof \mysqli_sql_exception || $error instanceof \Glpi\Exception\Database\QueryException)
-                && in_array((int)$DB->errno(), [1205, 1213], true)) {
+            if (
+                ($error instanceof \mysqli_sql_exception || $error instanceof \Glpi\Exception\Database\QueryException)
+                && in_array((int)$DB->errno(), [1205, 1213], true)
+            ) {
                 throw new TransientLockFailure('Ticket lock contention.', 0, $error);
             }
             throw $error;
@@ -135,7 +141,9 @@ final class Repository
     public function interruptedOverview(array $entities): iterable
     {
         global $DB;
-        if (!$entities) { return []; }
+        if (!$entities) {
+            return [];
+        }
         return $DB->request(['FROM' => self::TABLE, 'SELECT' => ['id','tickets_id','entities_id','users_id','is_private','kind','state','updated_utc'],
             'WHERE' => ['entities_id' => array_values($entities), 'state' => ['processing','failed']],
             'ORDER' => ['updated_utc','id'], 'LIMIT' => 100]);
@@ -143,7 +151,9 @@ final class Repository
     public function find(int $id): ?array
     {
         global $DB;
-        foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['id' => $id]]) as $row) { return $row; }
+        foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['id' => $id]]) as $row) {
+            return $row;
+        }
         return null;
     }
     public function listOwn(int $ticket, int $entity, int $user, int $offset = 0): iterable
@@ -172,10 +182,12 @@ final class Repository
                 ['state' => 'retry_wait', 'next_attempt_utc' => ['<=', $now]],
             ],
         ];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM' => self::TABLE, 'SELECT' => ['id','state','due_utc','next_attempt_utc'], 'WHERE' => $where,
             'ORDER' => ['due_utc', 'id'], 'LIMIT' => max(1, min(100, $limit)),
-        ]) as $row) {
+            ]) as $row
+        ) {
             if (Policy::isDue($row, $now)) {
                 $rows[] = $row;
             }
@@ -226,13 +238,20 @@ final class Repository
         $data['created_utc'] = $data['updated_utc'] = Policy::now();
         $DB->beginTransaction();
         try {
-            if (!$DB->insert(self::TABLE, $data)) { throw new RuntimeException('Cannot insert message.'); }
+            if (!$DB->insert(self::TABLE, $data)) {
+                throw new RuntimeException('Cannot insert message.');
+            }
             $id = (int)$DB->insertId();
-            if ($id < 1) { throw new RuntimeException('Cannot create message.'); }
+            if ($id < 1) {
+                throw new RuntimeException('Cannot create message.');
+            }
             $this->audit($id, (int)$data['entities_id'], (int)$data['users_id'], 'created');
             $DB->commit();
             return $id;
-        } catch (\Throwable $e) { $DB->rollBack(); throw $e; }
+        } catch (\Throwable $e) {
+            $DB->rollBack();
+            throw $e;
+        }
     }
     public function transition(array $row, string $to, array $fields, int $actor, string $event): bool
     {
@@ -242,20 +261,29 @@ final class Repository
             $changed = $this->transitionInTransaction($row, $to, $fields, $actor, $event);
             $DB->commit();
             return $changed;
-        } catch (\Throwable $e) { $DB->rollBack(); throw $e; }
+        } catch (\Throwable $e) {
+            $DB->rollBack();
+            throw $e;
+        }
     }
     /** Caller owns the transaction, including any native GLPI add(). */
     public function transitionInTransaction(array $row, string $to, array $fields, int $actor, string $event): bool
     {
         global $DB;
-        if (!Policy::permits($row['state'], $to)) { return false; }
-        // A user POST cannot move a claimed row back to a publishable/cancelled state.
-        if ($row['state'] === 'processing' && $to === 'cancelled'
-            && ($actor !== 0 || $event !== 'cancelled_changed')) {
+        if (!Policy::permits($row['state'], $to)) {
             return false;
         }
-        if ($to === 'retry_wait' && ($actor !== 0 || $event !== 'retry_scheduled'
-            || ($fields['reason'] ?? '') !== 'transient_lock' || empty($fields['next_attempt_utc']))) {
+        // A user POST cannot move a claimed row back to a publishable/cancelled state.
+        if (
+            $row['state'] === 'processing' && $to === 'cancelled'
+            && ($actor !== 0 || $event !== 'cancelled_changed')
+        ) {
+            return false;
+        }
+        if (
+            $to === 'retry_wait' && ($actor !== 0 || $event !== 'retry_scheduled'
+            || ($fields['reason'] ?? '') !== 'transient_lock' || empty($fields['next_attempt_utc']))
+        ) {
             return false;
         }
         if ($row['state'] === 'pending' && $to === 'pending') {
@@ -278,12 +306,19 @@ final class Repository
         if ($to !== 'retry_wait') {
             $fields['next_attempt_utc'] = null;
         }
-        if (!$DB->update(self::TABLE, ['state' => $to, 'updated_utc' => Policy::now(), 'revision' => (int)$row['revision'] + 1] + $fields,
-            ['id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision']])) {
+        if (
+            !$DB->update(
+                self::TABLE,
+                ['state' => $to, 'updated_utc' => Policy::now(), 'revision' => (int)$row['revision'] + 1] + $fields,
+                ['id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision']]
+            )
+        ) {
             throw new RuntimeException('Cannot update message.');
         }
         $changed = $DB->getAffectedRows() === 1;
-        if ($changed) { $this->audit((int)$row['id'], (int)$row['entities_id'], $actor, $event); }
+        if ($changed) {
+            $this->audit((int)$row['id'], (int)$row['entities_id'], $actor, $event);
+        }
         return $changed;
     }
     private function audit(int $id, int $entity, int $actor, string $event): void

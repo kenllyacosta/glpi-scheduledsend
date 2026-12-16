@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use DateTimeImmutable;
@@ -10,7 +12,10 @@ final class Policy
 {
     public const ZONE = 'America/Santo_Domingo';
     public const MAX_BYTES = 32000;
-    public static function now(): string { return gmdate('Y-m-d H:i:s'); }
+    public static function now(): string
+    {
+        return gmdate('Y-m-d H:i:s');
+    }
 
     public static function zone(string $id): DateTimeZone
     {
@@ -29,18 +34,24 @@ final class Policy
             'workday' => $now->modify('next weekday')->setTime(8, 0),
             default => DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value, $zone),
         };
-        if (!$date || (!in_array($value, ['hour', 'tomorrow', 'workday'], true) && $date->format('Y-m-d\TH:i') !== $value)
-            || $date <= $now || $date > $now->modify('+1 year')) {
+        if (
+            !$date || (!in_array($value, ['hour', 'tomorrow', 'workday'], true) && $date->format('Y-m-d\TH:i') !== $value)
+            || $date <= $now || $date > $now->modify('+1 year')
+        ) {
             throw new InvalidArgumentException('Invalid future date (maximum one year).');
         }
         if (!in_array($value, ['hour', 'tomorrow', 'workday'], true)) {
             $timestamp = $date->getTimestamp();
             $transitions = $zone->getTransitions($timestamp - 86400, $timestamp + 86400);
             foreach ($transitions ?: [] as $index => $transition) {
-                if ($index === 0) { continue; }
+                if ($index === 0) {
+                    continue;
+                }
                 $delta = $transitions[$index - 1]['offset'] - $transition['offset'];
-                if ($delta > 0 && ($date->setTimestamp($timestamp + $delta)->format('Y-m-d\TH:i') === $value
-                    || $date->setTimestamp($timestamp - $delta)->format('Y-m-d\TH:i') === $value)) {
+                if (
+                    $delta > 0 && ($date->setTimestamp($timestamp + $delta)->format('Y-m-d\TH:i') === $value
+                    || $date->setTimestamp($timestamp - $delta)->format('Y-m-d\TH:i') === $value)
+                ) {
                     throw new InvalidArgumentException('Ambiguous local time.');
                 }
             }
@@ -93,11 +104,11 @@ final class Policy
     private static function integer(mixed $value, int $min, int $max, string $label): int
     {
         if (!is_int($value) && (!is_string($value) || !preg_match('/^(0|[1-9][0-9]*)$/D', $value))) {
-            throw new InvalidArgumentException('Invalid '.$label.'.');
+            throw new InvalidArgumentException('Invalid ' . $label . '.');
         }
         $number = (int)$value;
         if ($number < $min || $number > $max) {
-            throw new InvalidArgumentException('Invalid '.$label.'.');
+            throw new InvalidArgumentException('Invalid ' . $label . '.');
         }
         return $number;
     }
@@ -117,12 +128,14 @@ final class Policy
     {
         $options = self::scheduleOptions($row);
         $attempts = (int)($row['attempts'] ?? 0);
-        if (($row['state'] ?? '') !== 'processing' || $attempts < 1
-            || $attempts > min($options['max_retries'], max(0, $entityLimit))) {
+        if (
+            ($row['state'] ?? '') !== 'processing' || $attempts < 1
+            || $attempts > min($options['max_retries'], max(0, $entityLimit))
+        ) {
             return null;
         }
         $now = ($now ?? new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('UTC'));
-        return $now->modify('+'.$options['retry_delay'].' seconds')->format('Y-m-d H:i:s');
+        return $now->modify('+' . $options['retry_delay'] . ' seconds')->format('Y-m-d H:i:s');
     }
 
     public static function permits(string $from, string $to): bool

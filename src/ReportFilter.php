@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use DateTimeImmutable;
@@ -29,12 +31,14 @@ final class ReportFilter
         $format = self::value($input, 'format', 'html');
         $sort = self::value($input, 'sort', 'newest');
 
-        if (($state !== '' && !in_array($state, self::STATES, true))
+        if (
+            ($state !== '' && !in_array($state, self::STATES, true))
             || ($kind !== '' && !in_array($kind, self::KINDS, true))
             || !in_array($scope, ['own', 'all'], true)
             || !in_array($mode, ['sends', 'audit'], true)
             || !in_array($format, ['html', 'csv'], true)
-            || !in_array($sort, ['newest','oldest','due'], true)) {
+            || !in_array($sort, ['newest','oldest','due'], true)
+        ) {
             throw new InvalidArgumentException('Invalid filter.');
         }
 
@@ -93,13 +97,13 @@ final class ReportFilter
     {
         $where = [
             'entities_id' => $entities,
-            ['created_utc' => ['>=', $filters['from'].' 00:00:00']],
-            ['created_utc' => ['<=', $filters['to'].' 23:59:59']],
+            ['created_utc' => ['>=', $filters['from'] . ' 00:00:00']],
+            ['created_utc' => ['<=', $filters['to'] . ' 23:59:59']],
         ];
         if (!$all) {
             $where['users_id'] = $owner;
         }
-        foreach (['message'=>'id', 'ticket'=>'tickets_id', 'author'=>'users_id', 'entity'=>'entities_id'] as $filter => $field) {
+        foreach (['message' => 'id', 'ticket' => 'tickets_id', 'author' => 'users_id', 'entity' => 'entities_id'] as $filter => $field) {
             if ($filters[$filter] !== null) {
                 // Nested predicates avoid replacing the authoritative entity/owner scope.
                 $where[] = [$field => $filters[$filter]];

@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 namespace GlpiPlugin\Scheduledsend;
 
 use CommonGLPI;
@@ -128,7 +130,9 @@ final class TicketTab extends CommonDBTM
         if (!in_array($state, ['published', 'cancelled', 'reconciled'], true)) {
             try {
                 $bodyHtml = Content::render($row);
-                if ($canEdit) { $editorValue = Content::editorValue($row); }
+                if ($canEdit) {
+                    $editorValue = Content::editorValue($row);
+                }
             } catch (\Throwable) {
                 $bodyHtml = Forms::e(I18n::t('Message cannot be displayed.'));
                 $canEdit = false;
@@ -147,8 +151,10 @@ final class TicketTab extends CommonDBTM
         ];
         $errors = [];
         // The draft of an outdated revision must not be offered over a newer edit.
-        if ($canEdit && ($draft['action'] ?? null) === 'edit' && ($draft['id'] ?? null) === $id
-            && ($draft['revision'] ?? null) === (int)$row['revision']) {
+        if (
+            $canEdit && ($draft['action'] ?? null) === 'edit' && ($draft['id'] ?? null) === $id
+            && ($draft['revision'] ?? null) === (int)$row['revision']
+        ) {
             $form = array_replace($form, $draft['values']);
             $errors = self::translatedErrors($draft['errors']);
         }
@@ -162,9 +168,11 @@ final class TicketTab extends CommonDBTM
                     $decoded = json_decode($summary, true, 4, JSON_THROW_ON_ERROR);
                     if (is_array($decoded) && array_is_list($decoded) && count($decoded) <= 2) {
                         foreach ($decoded as $file) {
-                            if (is_array($file) && is_string($file['name'] ?? null)
+                            if (
+                                is_array($file) && is_string($file['name'] ?? null)
                                 && strlen($file['name']) <= 255 && is_int($file['size'] ?? null)
-                                && $file['size'] > 0 && $file['size'] <= Attachments::MAX_FILE_BYTES) {
+                                && $file['size'] > 0 && $file['size'] <= Attachments::MAX_FILE_BYTES
+                            ) {
                                 $files[] = ['name' => $file['name'], 'size' => $file['size']];
                             }
                         }
@@ -178,7 +186,9 @@ final class TicketTab extends CommonDBTM
         return [
             'id' => $id, 'revision' => (int)$row['revision'], 'state' => $state,
             'state_text' => I18n::state($state),
-            'kind_text' => I18n::t(match ($kind) { 'task' => 'Task', 'solution' => 'Solution', default => 'Follow-up' }),
+            'kind_text' => I18n::t(match ($kind) {
+            'task' => 'Task', 'solution' => 'Solution', default => 'Follow-up'
+            }),
             'badge_class' => match ($state) {
                 'published' => 'bg-success text-white', 'cancelled','reconciled' => 'bg-secondary text-white',
                 'failed' => 'bg-danger text-white', 'suspended','processing','retry_wait' => 'bg-warning text-dark',

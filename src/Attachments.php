@@ -1,5 +1,7 @@
 <?php
+
 /** SPDX-License-Identifier: GPL-3.0-or-later */
+
 declare(strict_types=1);
 
 namespace GlpiPlugin\Scheduledsend;
@@ -50,14 +52,18 @@ final class Attachments
             }
         }
         $count = count($files['name']);
-        if ($count > self::MAX_FILES || count($files['tmp_name']) !== $count
-            || count($files['error']) !== $count || count($files['size']) !== $count) {
+        if (
+            $count > self::MAX_FILES || count($files['tmp_name']) !== $count
+            || count($files['error']) !== $count || count($files['size']) !== $count
+        ) {
             throw new \InvalidArgumentException('Invalid number of attachments.');
         }
         $records = [];
         foreach ($files['name'] as $i => $name) {
-            if ($files['error'][$i] === UPLOAD_ERR_NO_FILE && $name === ''
-                && $files['tmp_name'][$i] === '' && $files['size'][$i] === 0) {
+            if (
+                $files['error'][$i] === UPLOAD_ERR_NO_FILE && $name === ''
+                && $files['tmp_name'][$i] === '' && $files['size'][$i] === 0
+            ) {
                 continue;
             }
             if ($private || !self::available($entityId)) {
@@ -65,9 +71,11 @@ final class Attachments
             }
             $tmp = $files['tmp_name'][$i];
             $size = $files['size'][$i];
-            if ($files['error'][$i] !== UPLOAD_ERR_OK || !is_string($name) || !is_string($tmp)
+            if (
+                $files['error'][$i] !== UPLOAD_ERR_OK || !is_string($name) || !is_string($tmp)
                 || !is_int($size) || $size < 1 || $size > self::MAX_FILE_BYTES
-                || !is_uploaded_file($tmp) || filesize($tmp) !== $size) {
+                || !is_uploaded_file($tmp) || filesize($tmp) !== $size
+            ) {
                 throw new \InvalidArgumentException('Invalid attachment upload.');
             }
             self::validatePolicy($name);
@@ -115,8 +123,10 @@ final class Attachments
         if ($files === []) {
             return [];
         }
-        if ((bool)$row['is_private'] || !self::available((int)$row['entities_id'])
-            || !in_array($row['kind'] ?? 'followup', ['followup', 'task', 'solution'], true)) {
+        if (
+            (bool)$row['is_private'] || !self::available((int)$row['entities_id'])
+            || !in_array($row['kind'] ?? 'followup', ['followup', 'task', 'solution'], true)
+        ) {
             throw new RuntimeException('Attachment policy no longer permits publication.');
         }
         foreach ($files as $file) {
@@ -139,9 +149,11 @@ final class Attachments
             }
             return;
         }
-        if ($prepared !== self::decode($row['attachments'] ?? null) || (bool)$row['is_private']
+        if (
+            $prepared !== self::decode($row['attachments'] ?? null) || (bool)$row['is_private']
             || !self::available((int)$row['entities_id'])
-            || (int)$ticket->fields['entities_id'] !== (int)$row['entities_id']) {
+            || (int)$ticket->fields['entities_id'] !== (int)$row['entities_id']
+        ) {
             throw new RuntimeException('Attachment policy no longer permits publication.');
         }
         $kind = $row['kind'] ?? 'followup';
@@ -152,7 +164,8 @@ final class Attachments
             default => throw new RuntimeException('Unsupported attachment target.'),
         };
         $nativeId = $nativeObject->getID();
-        if (get_class($nativeObject) !== $expectedClass || $nativeId <= 0
+        if (
+            get_class($nativeObject) !== $expectedClass || $nativeId <= 0
             || !$nativeObject->getFromDB($nativeId)
             || (int)$nativeObject->fields['users_id'] !== (int)$row['users_id']
             || (bool)($nativeObject->fields['is_private'] ?? false)
@@ -160,7 +173,8 @@ final class Attachments
                 ? (int)$nativeObject->fields['tickets_id'] !== $ticket->getID()
                 : ($nativeObject->fields['itemtype'] !== Ticket::class
                     || (int)$nativeObject->fields['items_id'] !== $ticket->getID()))
-            || !$nativeObject->canAddItem(Document::class)) {
+            || !$nativeObject->canAddItem(Document::class)
+        ) {
             throw new RuntimeException('Native attachment target not authorized.');
         }
         foreach ($prepared as $file) {
@@ -170,8 +184,10 @@ final class Attachments
 
     private static function validateName(string $name): void
     {
-        if (strlen($name) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 _-]*\.[A-Za-z0-9]+$/D', $name)
-            || str_contains($name, '..') || !array_key_exists(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::ALLOWED)) {
+        if (
+            strlen($name) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 _-]*\.[A-Za-z0-9]+$/D', $name)
+            || str_contains($name, '..') || !array_key_exists(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::ALLOWED)
+        ) {
             throw new \InvalidArgumentException('Invalid attachment filename.');
         }
     }
@@ -180,9 +196,11 @@ final class Attachments
     private static function validatePolicy(string $name): void
     {
         self::validateName($name);
-        if (!Document::isValidDoc($name)
+        if (
+            !Document::isValidDoc($name)
             || (defined('GLPI_DISALLOWED_UPLOADS_PATTERN') && GLPI_DISALLOWED_UPLOADS_PATTERN
-                && preg_match(GLPI_DISALLOWED_UPLOADS_PATTERN, $name) !== 0)) {
+                && preg_match(GLPI_DISALLOWED_UPLOADS_PATTERN, $name) !== 0)
+        ) {
             throw new \InvalidArgumentException('Attachment type is not allowed by GLPI.');
         }
         global $CFG_GLPI;
@@ -207,9 +225,11 @@ final class Attachments
             throw new RuntimeException('Invalid stored attachments.');
         }
         foreach ($files as $file) {
-            if (!is_array($file) || count($file) !== 4 || !is_string($file['name'] ?? null)
+            if (
+                !is_array($file) || count($file) !== 4 || !is_string($file['name'] ?? null)
                 || !is_int($file['size'] ?? null) || !is_string($file['data'] ?? null)
-                || !is_string($file['sha256'] ?? null)) {
+                || !is_string($file['sha256'] ?? null)
+            ) {
                 throw new RuntimeException('Invalid stored attachment.');
             }
             $bytes = base64_decode($file['data'], true);
@@ -266,19 +286,23 @@ final class Attachments
                 throw new RuntimeException('Native document creation not authorized.');
             }
             $docId = $doc->add($input);
-            if (!$docId || !$doc->getFromDB($docId)
+            if (
+                !$docId || !$doc->getFromDB($docId)
                 || $doc->fields['filename'] !== $file['name'] || (int)$doc->fields['filesize'] !== $file['size']
                 || !hash_equals(sha1($bytes), (string)$doc->fields['sha1sum'])
                 || (int)$doc->fields['entities_id'] !== (int)$ticket->fields['entities_id']
                 || (int)$doc->fields['users_id'] !== (int)Session::getLoginUserID()
-                || (int)$doc->fields['is_recursive'] !== 0) {
+                || (int)$doc->fields['is_recursive'] !== 0
+            ) {
                 throw new RuntimeException('Native document verification failed.');
             }
             $docRoot = realpath(GLPI_DOC_DIR);
             $storedPath = realpath(GLPI_DOC_DIR . DIRECTORY_SEPARATOR . $doc->fields['filepath']);
-            if (!$docRoot || !$storedPath || !str_starts_with($storedPath, $docRoot . DIRECTORY_SEPARATOR)
+            if (
+                !$docRoot || !$storedPath || !str_starts_with($storedPath, $docRoot . DIRECTORY_SEPARATOR)
                 || !is_file($storedPath) || filesize($storedPath) !== $file['size']
-                || !hash_equals($file['sha256'], (string)hash_file('sha256', $storedPath))) {
+                || !hash_equals($file['sha256'], (string)hash_file('sha256', $storedPath))
+            ) {
                 throw new RuntimeException('Native file verification failed.');
             }
             $links = $DB->request(['FROM' => 'glpi_documents_items', 'WHERE' => [
