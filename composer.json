@@ -16,6 +16,6 @@
       "@php tests/attachments-rc.php",
       "@php tests/reports-rc.php"
     ],
-    "style": "phpcs --standard=PSR12 --extensions=php src setup.php hook.php"
+    "style": "@php tools/check-style.php"
   }
 }

@@ -1,0 +1,57 @@
+name: ScheduledSend one-time format repair
+on:
+  push:
+    branches: [ci/quality-repair]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, libxml, mysqli, fileinfo, mbstring
+          coverage: none
+      - name: Verify original lab runtime
+        run: |
+          cmp RUNTIME-SHA256SUMS docs/QA-RUNTIME-BASELINE.sha256
+          sha256sum -c RUNTIME-SHA256SUMS
+      - run: composer install --no-interaction --prefer-dist
+      - name: Format PSR-12 without changing logic
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          code=0
+          vendor/bin/phpcbf --standard=PSR12 --extensions=php src setup.php hook.php || code=$?
+          if [[ "$code" -gt 1 ]]; then
+            echo "PHPCBF did not fix all errors: $code" >&2
+            exit 1
+          fi
+          php tools/verify-format.php | tee "$RUNNER_TEMP/format-verification.txt"
+          sha256sum -c RUNTIME-SHA256SUMS
+          git diff --check
+      - name: Verify lint and business checks
+        run: |
+          find src tests tools -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+          php -l setup.php
+          php -l hook.php
+          composer qa
+          composer style
+      - name: Prepare reviewed patch artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/format-patch"
+          git diff --binary HEAD -- src setup.php hook.php RUNTIME-SHA256SUMS > "$RUNNER_TEMP/format-patch/runtime-format.patch"
+          test -s "$RUNNER_TEMP/format-patch/runtime-format.patch"
+          git rev-parse HEAD > "$RUNNER_TEMP/format-patch/BASE-COMMIT.txt"
+          cp "$RUNNER_TEMP/format-verification.txt" "$RUNNER_TEMP/format-patch/"
+          cd "$RUNNER_TEMP/format-patch"
+          sha256sum runtime-format.patch BASE-COMMIT.txt format-verification.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scheduledsend-format-patch
+          path: ${{ runner.temp }}/format-patch/
+          if-no-files-found: error

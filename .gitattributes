@@ -1,0 +1,9 @@
+# Runtime hashes are calculated over LF bytes on Linux and Windows.
+*.php text eol=lf
+*.twig text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.sha256 text eol=lf
+RUNTIME-SHA256SUMS text eol=lf
