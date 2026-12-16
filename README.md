@@ -1,15 +1,15 @@
 # ScheduledSend for GLPI
 
-**1.1.0-rc.1 · ASOTECH · Laboratory candidate**
+**1.1.0-rc.2 · ASOTECH · Laboratory candidate**
 
-Schedule ticket follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
+Schedule ticket and change follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
 
 ## Compatibility and status
 
-Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. The predecessor 0.9.0-rc.1 was tested in the laboratory and installed in production; 1.0.0 remains the existing stable distribution. This candidate requires new native GLPI/Mailpit regression before promotion. It does not certify other GLPI/PHP/database versions or confer Marketplace approval.
+Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. The predecessor 0.9.0-rc.1 was tested in the laboratory and installed in production; 1.0.0 remains the existing stable distribution. This candidate adds native Change support and requires new native GLPI/Mailpit regression before promotion. RC1 publications and HTTP authorization passed in ASOTECH; the first queue check incorrectly assumed only the mentioned actor: the native and scheduled controls also include the configured QA administrator. Mailpit delivery and no-duplicate validation remain to be completed. It does not certify other GLPI/PHP/database versions or confer Marketplace approval.
 
 - Public/private follow-ups and tasks, public solutions, and scheduled individual approval requests (candidate); IANA time zones and optional native work calendars.
-- Native rich-text @mentions for public content and existing eligible direct ticket actors, with server-side authorization checks (candidate).
+- Native rich-text @mentions for public content and existing eligible direct ticket/change actors, with server-side authorization checks (candidate).
 - Own-send editing/rescheduling/cancellation and immediate execution request via the next eligible cron.
 - Entity-local policies, bounded pre-publication retries, manual reconciliation of uncertain sends; no blind resend.
 - Authorized metadata dashboard, CSV exports and audit; pending body and file data are not shown to other authors.
@@ -24,7 +24,7 @@ For stable use, download a [release asset](https://github.com/kenllyacosta/glpi-
 
 ## Español
 
-ScheduledSend permite programar seguimientos, tareas y soluciones de tickets en GLPI 12.0.3. La versión 1.0.0 habilita los permisos del Super-Admin y la acción automática en instalaciones nuevas. Mantiene configuración por entidad, calendario laboral, texto enriquecido, reintentos conservadores, auditoría y reportes. No se modifica el núcleo de GLPI. Consulta la [instalación paso a paso](docs/INSTALLATION.md), las [notas de versión](RELEASE-NOTES.md) y la [guía de administración](docs/ADMIN-GUIDE.md). Revisa las limitaciones y las pruebas pendientes antes de ampliar el uso en producción. Marketplace todavía requiere aprobación externa.
+ScheduledSend permite programar seguimientos, tareas, soluciones y solicitudes de aprobación de tickets y cambios en GLPI 12.0.3. La versión 1.0.0 habilita los permisos del Super-Admin y la acción automática en instalaciones nuevas. Mantiene configuración por entidad, calendario laboral, texto enriquecido, reintentos conservadores, auditoría y reportes. No se modifica el núcleo de GLPI. Consulta la [instalación paso a paso](docs/INSTALLATION.md), las [notas de versión](RELEASE-NOTES.md) y la [guía de administración](docs/ADMIN-GUIDE.md). Revisa las limitaciones y las pruebas pendientes antes de ampliar el uso en producción. Marketplace todavía requiere aprobación externa.
 
 ## Development and security
 

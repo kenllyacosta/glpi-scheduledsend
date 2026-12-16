@@ -18,7 +18,7 @@
     {% endautoescape %}
 {% endmacro %}
 
-{% macro schedule_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing, can_request_approval, approval_right, entity) %}
+{% macro schedule_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing, can_request_approval, approval_right, entity, itemtype) %}
     {% import 'components/form/fields_macros.html.twig' as fields %}
     {% autoescape 'html' %}
     <div class="row g-3">
@@ -85,13 +85,13 @@
         </div>
         <div class="col-12 col-md-4">
             <label class="form-label" for="{{ prefix }}-zone">{{ labels['Time zone'] }}</label>
-            <input class="form-control{% if errors.zone is defined %} is-invalid{% endif %}" name="zone" id="{{ prefix }}-zone" list="ss-zones-{{ ticket }}" value="{{ form.zone }}"
+            <input class="form-control{% if errors.zone is defined %} is-invalid{% endif %}" name="zone" id="{{ prefix }}-zone" list="ss-zones-{{ itemtype }}-{{ ticket }}" value="{{ form.zone }}"
                    autocomplete="off" maxlength="64" required aria-describedby="{{ prefix }}-zone-help">
             <div class="form-hint" id="{{ prefix }}-zone-help">{{ labels['Choose an IANA time zone; the selected zone applies to the date and quick options.'] }}</div>
             {{ _self.error(errors, 'zone') }}
         </div>
         <div class="col-12 col-md-4">
-            <label class="form-label" for="{{ prefix }}-change">{{ labels['Ticket changes'] }}</label>
+            <label class="form-label" for="{{ prefix }}-change">{{ labels['Item changes'] }}</label>
             <select class="form-select{% if errors.change_policy is defined %} is-invalid{% endif %}" name="change_policy" id="{{ prefix }}-change">
                 <option value="suspend" {% if form.change_policy == 'suspend' %}selected{% endif %}>{{ labels['Suspend if changed'] }}</option>
                 <option value="cancel" {% if form.change_policy == 'cancel' %}selected{% endif %}>{{ labels['Cancel if changed'] }}</option>
@@ -100,7 +100,7 @@
                 {% endif %}
             </select>
             {% if not editing or form.kind in ['solution', 'approval'] %}
-                <div class="form-hint">{{ labels['Solutions and approval requests must be public and cannot ignore ticket changes.'] }}</div>
+                <div class="form-hint">{{ labels['Solutions and approval requests must be public and cannot ignore item changes.'] }}</div>
             {% endif %}
             {{ _self.error(errors, 'change_policy') }}
         </div>
@@ -167,7 +167,7 @@
 
 {% autoescape 'html' %}
 <div class="d-flex flex-column gap-3">
-    <datalist id="ss-zones-{{ ticket }}">
+    <datalist id="ss-zones-{{ itemtype }}-{{ ticket }}">
         {% for zone in zones %}<option value="{{ zone }}"></option>{% endfor %}
     </datalist>
     {% if can_create %}
@@ -181,11 +181,12 @@
                     <input type="hidden" name="ss_token" value="{{ token }}">
                     <input type="hidden" name="create_nonce" value="{{ create_nonce }}">
                     <input type="hidden" name="ticket" value="{{ ticket }}">
+                    <input type="hidden" name="itemtype" value="{{ itemtype }}">
                     <input type="hidden" name="body_format" value="html">
                     <p class="text-muted">{{ labels['The message remains private to its authorized author until publication.'] }}</p>
                     {{ _self.summary(labels, create_errors) }}
                     {{ fields.textareaField('body', create_form.body, labels['Message'], {
-                        'id': 'ss-create-editor-' ~ ticket,
+                        'id': 'ss-create-editor-' ~ itemtype ~ '-' ~ ticket,
                         'enable_richtext': true,
                         'enable_fileupload': false,
                         'enable_images': false,
@@ -195,12 +196,12 @@
                         'rows': 5
                     }) }}
                     {{ _self.error(create_errors, 'body') }}
-                    <p class="form-hint mt-2">{{ labels['Embedded images are not supported.'] }} {{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized ticket actors.'] }}</p>
-                    {{ _self.schedule_fields(labels, 'ss-create-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false, can_request_approval, approval_right, entity) }}
+                    <p class="form-hint mt-2">{{ labels['Embedded images are not supported.'] }} {{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.'] }}</p>
+                    {{ _self.schedule_fields(labels, 'ss-create-' ~ itemtype ~ '-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false, can_request_approval, approval_right, entity, itemtype) }}
                     {% if can_attach %}
                         <div class="mt-3">
-                            <label class="form-label" for="ss-create-attachments-{{ ticket }}">{{ labels['Attachments'] }}</label>
-                            <input type="file" id="ss-create-attachments-{{ ticket }}" class="form-control{% if create_errors.attachments is defined %} is-invalid{% endif %}" name="attachments[]" multiple accept=".pdf,.txt,.png,.jpg,.jpeg">
+                            <label class="form-label" for="ss-create-attachments-{{ itemtype }}-{{ ticket }}">{{ labels['Attachments'] }}</label>
+                            <input type="file" id="ss-create-attachments-{{ itemtype }}-{{ ticket }}" class="form-control{% if create_errors.attachments is defined %} is-invalid{% endif %}" name="attachments[]" multiple accept=".pdf,.txt,.png,.jpg,.jpeg">
                             <p class="form-hint">{{ labels['Attachments are available only for public messages.'] }} {{ labels['Up to 2 files, 2 MB total; PDF, text, PNG or JPEG. Files are linked at publication. Email attachments follow native behavior.'] }}</p>
                             {{ _self.error(create_errors, 'attachments') }}
                         </div>
@@ -249,6 +250,7 @@
                                 <input type="hidden" name="action" value="edit">
                                 <input type="hidden" name="ss_token" value="{{ token }}">
                                 <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="itemtype" value="{{ itemtype }}">
                                 <input type="hidden" name="id" value="{{ row.id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
                                 <input type="hidden" name="body_format" value="html">
@@ -265,8 +267,8 @@
                                     'rows': 3
                                 }) }}
                                 {{ _self.error(row.errors, 'body') }}
-                                <p class="form-hint">{{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized ticket actors.'] }}</p>
-                                {{ _self.schedule_fields(labels, 'ss-edit-' ~ row.id, ticket, row.form, row.errors, calendar_enabled, retry_limit, retry_delay, true, false, '', entity) }}
+                                <p class="form-hint">{{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.'] }}</p>
+                                {{ _self.schedule_fields(labels, 'ss-edit-' ~ row.id, ticket, row.form, row.errors, calendar_enabled, retry_limit, retry_delay, true, false, '', entity, itemtype) }}
                                 <div class="mt-3"><button class="btn btn-outline-primary" type="submit">{{ labels['Save changes'] }}</button></div>
                             </form>
                         {% elseif row.body_html != '' %}
@@ -278,6 +280,7 @@
                                 <input type="hidden" name="action" value="publish_now">
                                 <input type="hidden" name="ss_token" value="{{ token }}">
                                 <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="itemtype" value="{{ itemtype }}">
                                 <input type="hidden" name="id" value="{{ row.id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
                                 <label class="form-check mb-0">
@@ -292,6 +295,7 @@
                                 <input type="hidden" name="action" value="cancel">
                                 <input type="hidden" name="ss_token" value="{{ token }}">
                                 <input type="hidden" name="ticket" value="{{ ticket }}">
+                                <input type="hidden" name="itemtype" value="{{ itemtype }}">
                                 <input type="hidden" name="id" value="{{ row.id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
                                 <label class="form-check mb-0">

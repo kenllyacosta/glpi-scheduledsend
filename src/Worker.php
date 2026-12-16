@@ -72,21 +72,23 @@ final class Worker
             $DB->beginTransaction();
             $transaction = true;
 
+            // Reject malformed or cross-object parent references before touching native GLPI.
+            $ref = ItemRef::fromRow($row);
             // This lock must succeed before any native write or attachment creation.
             try {
-                $ticketExists = $repository->lockTicket((int)$row['tickets_id']);
+                $ticketExists = $repository->lockTicket($ref->id, $ref->type);
             } catch (TransientLockFailure $error) {
                 $transientLock = true;
                 throw $error;
             }
             if (!$ticketExists) {
-                throw new RuntimeException('Ticket unavailable.');
+                throw new RuntimeException('Parent unavailable.');
             }
 
-            $id = Access::asAuthor($row, function () use ($repository, $row, $isRetry, &$enteredPublication, &$cancelChanged): int {
-                $ticket = Access::ticket((int)$row['tickets_id'], CREATE);
+            $id = Access::asAuthor($row, function () use ($repository, $row, $ref, $isRetry, &$enteredPublication, &$cancelChanged): int {
+                $ticket = Access::item($ref, CREATE);
                 if ((int)$ticket->fields['entities_id'] !== (int)$row['entities_id']) {
-                    throw new RuntimeException('Ticket entity changed.');
+                    throw new RuntimeException('Parent entity changed.');
                 }
                 $settings = EntitySettings::forEntity((int)$row['entities_id']);
                 if (!$settings['enabled'] || self::expired($row, $settings['max_pending_days'])) {
@@ -102,8 +104,8 @@ final class Worker
                 // before applying any optional policy for changed tickets.
                 $input = Access::publication($ticket, $row);
                 $changed = (string)$ticket->fields['date_mod'] !== (string)$row['ticket_date_mod']
-                    || $repository->lastFollowup($ticket->getID()) !== (int)$row['last_followup_id']
-                    || $repository->lastNative($ticket->getID(), $kind) !== Repository::nativeBaseline($row);
+                    || $repository->lastFollowup($ref->id, $ref->type) !== (int)$row['last_followup_id']
+                    || $repository->lastNative($ref->id, $kind, $ref->type) !== Repository::nativeBaseline($row);
                 if ($changed && $options['change_policy'] !== 'publish') {
                     $cancelChanged = $options['change_policy'] === 'cancel';
                     throw new RuntimeException('Ticket changed.');
@@ -114,7 +116,7 @@ final class Worker
                 }
                 $input[$kind === 'approval' ? 'comment_submission' : 'content'] = $content;
                 $prepared = empty($row['attachments']) ? [] : Attachments::prepare($row);
-                $nativeClass = Access::nativeClass($kind);
+                $nativeClass = $ref->nativeClass($kind);
                 $native = new $nativeClass();
 
                 // The first potentially external side-effect is a native publication call.

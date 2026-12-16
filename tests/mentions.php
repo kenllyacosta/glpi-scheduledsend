@@ -26,11 +26,19 @@ namespace {
     use GlpiPlugin\Scheduledsend\Content;
     use GlpiPlugin\Scheduledsend\Mentions;
 
-    final class Ticket {
+    abstract class CommonITILObject {}
+    final class Ticket extends CommonITILObject {
         public const READALL = 4;
         public const READMY = 8;
         public const READASSIGN = 16;
         public static $rightname = 'ticket';
+        public function getID(): int { return 10; }
+        public function getEntityID(): int { return 5; }
+    }
+    final class Change extends CommonITILObject {
+        public const READALL = 4;
+        public const READMY = 8;
+        public static $rightname = 'change';
         public function getID(): int { return 10; }
         public function getEntityID(): int { return 5; }
     }
@@ -62,15 +70,20 @@ namespace {
     function getEntitiesRestrictCriteria(...$args): array { return ['glpi_profiles_users.entities_id' => 5]; }
     final class MentionDB {
         public bool $actor = true;
+        public bool $changeActor = false;
+        public bool $changeRead = false;
         public bool $split = false;
         public bool $wrongScope = false;
         public function request(array $query): array {
             return match ($query['FROM']) {
                 'glpi_tickets_users' => $this->actor ? [['users_id' => 17, 'type' => CommonITILActor::REQUESTER]] : [],
+                'glpi_changes_users' => ($query['WHERE']['changes_id'] ?? 0) === 10 && $this->changeActor
+                    ? [['users_id' => 17, 'type' => CommonITILActor::ASSIGN]] : [],
                 'glpi_profiles_users' => !$this->wrongScope ? ($this->split ? [['profiles_id' => 12], ['profiles_id' => 13]] : [['profiles_id' => 12]]) : [],
                 'glpi_profilerights' => $this->split
                     ? ($query['WHERE']['profiles_id'] === 12 ? [['name'=>'ticket','rights'=>Ticket::READMY]] : [['name'=>'followup','rights'=>ITILFollowup::SEEPUBLIC]])
-                    : [['name'=>'ticket','rights'=>Ticket::READMY],['name'=>'followup','rights'=>ITILFollowup::SEEPUBLIC],['name'=>'task','rights'=>TicketTask::SEEPUBLIC]],
+                    : [['name'=>'ticket','rights'=>Ticket::READMY],['name'=>'change','rights'=>$this->changeRead ? Change::READMY : 0],
+                        ['name'=>'followup','rights'=>ITILFollowup::SEEPUBLIC],['name'=>'task','rights'=>TicketTask::SEEPUBLIC]],
                 default => throw new RuntimeException('Unexpected test query.'),
             };
         }
@@ -78,6 +91,7 @@ namespace {
     require __DIR__.'/fixtures/RichText.php';
     require __DIR__.'/../src/Policy.php';
     require __DIR__.'/../src/Content.php';
+    require __DIR__.'/../src/ItemRef.php';
     require __DIR__.'/../src/Mentions.php';
     $DB = new MentionDB();
     $CFG_GLPI = ['use_notifications' => 1];
@@ -149,5 +163,20 @@ namespace {
     rejects(fn()=>Mentions::assertEligible($ticket, $safe, 'followup', false), 'native parser mismatch rejected');
     check(Mentions::assertEligible($ticket, '<p>Plain</p>', 'approval', true), '<p>Plain</p>', 'no mention does not affect other messages');
     UserMention::$badParser = false;
+    // Keep parent relations and visibility segregated even with identical IDs.
+    $change = new Change();
+    check(Mentions::options($change)['enabled'], false, 'Ticket actor with same ID not exposed on Change');
+    rejects(fn()=>Mentions::assertEligible($change, $safe, 'task', false), 'Ticket-only actor denied on Change');
+    $DB->changeActor = true;
+    rejects(fn()=>Mentions::assertEligible($change, $safe, 'followup', false), 'Change actor with Ticket-only read right denied');
+    $DB->changeRead = true;
+    check(Mentions::options($change), ['enabled'=>true,'full'=>false,'users'=>[17]], 'native Change picker scoped to Change actors');
+    foreach (['followup','task','solution'] as $kind) {
+        check(Content::mentions(Mentions::assertEligible($change, $safe, $kind, false)), [17=>'@QA & Usuario'], 'Change mention '.$kind);
+    }
+    rejects(fn()=>Mentions::assertEligible($change, $safe, 'task', true), 'private Change mention denied');
+    rejects(fn()=>Mentions::assertEligible($change, $safe, 'approval', false), 'Change approval mention denied');
+    $DB->changeActor = false;
+    rejects(fn()=>Mentions::assertEligible($change, $safe, 'task', false), 'Change actor revoked before publication');
     echo "PASS $count isolated mention checks\n";
 }

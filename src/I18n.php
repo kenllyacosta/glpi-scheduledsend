@@ -11,6 +11,10 @@ namespace GlpiPlugin\Scheduledsend;
 final class I18n
 {
     private const ES = [
+        'Item changes' => 'Cambios en el registro',
+        'Solutions and approval requests must be public and cannot ignore item changes.' => 'Las soluciones y solicitudes de aprobación deben ser públicas y tener en cuenta las modificaciones del registro.',
+        '@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.' => 'Las @menciones solo están disponibles en seguimientos, tareas y soluciones públicos, para actores autorizados que ya participan en el registro.',
+        'I have reviewed the item and notifications and understand this will never retry the send.' => 'He revisado el registro y las notificaciones y comprendo que este envío nunca se reintentará.',
         'Solutions and approval requests must be public.' => 'Las soluciones y solicitudes de aprobación deben ser públicas.',
         'Cancel and create a new send to change the approver.' => 'Cancela el envío y crea uno nuevo para cambiar de aprobador.',
         'Mention not allowed. Select eligible recipients again.' => 'Mención no permitida. Vuelve a seleccionar destinatarios autorizados.',
@@ -166,6 +170,10 @@ final class I18n
     ];
 
     private const FR = [
+        'Item changes' => 'Modifications de l’élément',
+        'Solutions and approval requests must be public and cannot ignore item changes.' => 'Les solutions et demandes d’approbation doivent être publiques et tenir compte des modifications de l’élément.',
+        '@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.' => 'Les @mentions sont disponibles uniquement dans les suivis, tâches et solutions publics, pour les acteurs autorisés déjà associés à l’élément.',
+        'I have reviewed the item and notifications and understand this will never retry the send.' => 'J’ai vérifié l’élément et les notifications et je comprends que cet envoi ne sera jamais réessayé.',
         'Solutions and approval requests must be public.' => 'Les solutions et demandes d’approbation doivent être publiques.',
         'Cancel and create a new send to change the approver.' => 'Annulez cet envoi et créez-en un nouveau pour changer d’approbateur.',
         'Mention not allowed. Select eligible recipients again.' => 'Mention non autorisée. Sélectionnez à nouveau des destinataires autorisés.',

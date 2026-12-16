@@ -46,3 +46,15 @@ nativeContract(
     UserMention::getUserIdsFromUserMentions('<p>' . htmlspecialchars($span, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p>') === [],
     'escaped mention markup is not a mention'
 );
+
+// Change support uses distinct native tasks/validations and the same polymorphic
+// follow-up/solution classes. Refer to the exact GLPI checkout, not doubles.
+nativeContract(is_subclass_of(Change::class, CommonITILObject::class), 'native change parent class');
+nativeContract(is_subclass_of(ChangeTask::class, CommonITILTask::class), 'native change task class');
+nativeContract(is_subclass_of(ChangeValidation::class, CommonITILValidation::class), 'native change validation class');
+nativeContract(ChangeValidation::$items_id === 'changes_id', 'native change validation parent field');
+nativeContract(ChangeValidation::$rightname === 'changevalidation', 'native change validation right');
+nativeContract(ChangeValidation::VALIDATE !== CREATE, 'native change request/answer rights differ');
+nativeContract(is_subclass_of(Change_User::class, CommonITILActor::class), 'native change actor relation');
+nativeContract(is_subclass_of(ITILFollowup::class, CommonDBTM::class), 'polymorphic follow-up class');
+nativeContract(is_subclass_of(ITILSolution::class, CommonDBTM::class), 'polymorphic solution class');

@@ -46,7 +46,7 @@ final class Repository
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
         ];
     }
-    /** Add columns only; MariaDB 10.11 supports idempotent ADD COLUMN IF NOT EXISTS. */
+    /** Add columns and indexes only; legacy ticket rows retain their original identifiers. */
     public static function migrations(): array
     {
         return [
@@ -68,6 +68,9 @@ final class Repository
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments` mediumtext DEFAULT NULL",
             "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments_summary` text DEFAULT NULL",
             "ALTER TABLE `" . self::TABLE . "` ADD INDEX IF NOT EXISTS `due_retry` (`state`,`next_attempt_utc`,`due_utc`,`id`)",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `itemtype` varchar(16) NOT NULL DEFAULT 'Ticket'",
+            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `changes_id` int unsigned NOT NULL DEFAULT 0",
+            "ALTER TABLE `" . self::TABLE . "` ADD INDEX IF NOT EXISTS `owner_change` (`itemtype`,`changes_id`,`entities_id`,`users_id`)",
         ];
     }
     /** A DB-session advisory lock spans the durable claim and the native publication. */
@@ -91,31 +94,29 @@ final class Repository
 
     /**
      * GLPI 12.0.3's DBmysqlIterator has no locking-read criteria.
-     * This static statement is intentionally retained: the native ticket row must
+     * This static statement is intentionally retained: the native parent row must
      * remain locked from the latest business-condition check until publication commits.
      * Caller must begin the transaction first (DBmysql::isInTransaction is private).
-     * Only a validated integer identifier is supplied, never a user SQL fragment.
+     * Parent table and identifier come from the fixed, validated ItemRef map.
      */
-    public function lockTicket(int $id): bool
+    public function lockTicket(int $id, string $type = 'Ticket'): bool
     {
         global $DB;
-        if ($id < 1) {
-            throw new RuntimeException('Invalid ticket lock identifier.');
-        }
+        $ref = ItemRef::of($type, $id);
         try {
-            $result = $DB->doQuery('SELECT id FROM glpi_tickets WHERE id = ' . $id . ' FOR UPDATE');
+            $result = $DB->doQuery('SELECT id FROM ' . $ref->table() . ' WHERE id = ' . $ref->id . ' FOR UPDATE');
         } catch (\Throwable $error) {
             // Inspect DB errno immediately; the subsequent rollback clears the driver error.
             if (
                 ($error instanceof \mysqli_sql_exception || $error instanceof \Glpi\Exception\Database\QueryException)
                 && in_array((int)$DB->errno(), [1205, 1213], true)
             ) {
-                throw new TransientLockFailure('Ticket lock contention.', 0, $error);
+                throw new TransientLockFailure('Parent lock contention.', 0, $error);
             }
             throw $error;
         }
         if (!$result instanceof \mysqli_result) {
-            throw new RuntimeException('Ticket lock unavailable.');
+            throw new RuntimeException('Parent lock unavailable.');
         }
         try {
             return (bool)$result->fetch_assoc();
@@ -123,18 +124,17 @@ final class Repository
             $result->free();
         }
     }
-    public function interrupted(int $ticket, int $entity): iterable
+    public function interrupted(int $ticket, int $entity, string $type = 'Ticket'): iterable
     {
         global $DB;
         return $DB->request([
             'FROM' => self::TABLE,
             'SELECT' => [
-                'id','tickets_id','entities_id','users_id','is_private','kind','state','attempts',
+                'id','itemtype','tickets_id','changes_id','entities_id','users_id','is_private','kind','state','attempts',
                 'updated_utc','revision','reason','reviewed_by','reviewed_utc','reviewed_native_id','reviewed_followup_id',
             ],
-            'WHERE' => [
-                'tickets_id' => $ticket, 'entities_id' => $entity,
-                'state' => ['processing', 'failed', 'reconciled'],
+            'WHERE' => ItemRef::of($type, $ticket)->criteria() + [
+                'entities_id' => $entity, 'state' => ['processing', 'failed', 'reconciled'],
             ],
             'ORDER' => ['id DESC'], 'LIMIT' => 50,
         ]);
@@ -145,7 +145,7 @@ final class Repository
         if (!$entities) {
             return [];
         }
-        return $DB->request(['FROM' => self::TABLE, 'SELECT' => ['id','tickets_id','entities_id','users_id','is_private','kind','state','updated_utc'],
+        return $DB->request(['FROM' => self::TABLE, 'SELECT' => ['id','itemtype','tickets_id','changes_id','entities_id','users_id','is_private','kind','state','updated_utc'],
             'WHERE' => ['entities_id' => array_values($entities), 'state' => ['processing','failed']],
             'ORDER' => ['updated_utc','id'], 'LIMIT' => 100]);
     }
@@ -157,18 +157,18 @@ final class Repository
         }
         return null;
     }
-    public function listOwn(int $ticket, int $entity, int $user, int $offset = 0): iterable
+    public function listOwn(int $ticket, int $entity, int $user, int $offset = 0, string $type = 'Ticket'): iterable
     {
         global $DB;
         return $DB->request([
             'FROM' => self::TABLE,
             'SELECT' => [
-                'id','tickets_id','entities_id','users_id','kind','state','is_private','due_utc','published_utc',
+                'id','itemtype','tickets_id','changes_id','entities_id','users_id','kind','state','is_private','due_utc','published_utc',
                 'next_attempt_utc','schedule_zone','attempts','revision','reason','native_id','followup_id',
                 'body','body_format','change_policy','task_duration','max_retries','retry_delay','attachments_summary',
                 'approval_approver_id',
             ],
-            'WHERE' => ['tickets_id' => $ticket, 'entities_id' => $entity, 'users_id' => $user],
+            'WHERE' => ItemRef::of($type, $ticket)->criteria() + ['entities_id' => $entity, 'users_id' => $user],
             'ORDER' => ['id DESC'], 'LIMIT' => 25, 'START' => $offset,
         ]);
     }
@@ -197,24 +197,24 @@ final class Repository
         return $rows;
     }
 
-    public function lastFollowup(int $ticket): int
+    public function lastFollowup(int $ticket, string $type = 'Ticket'): int
     {
-        return $this->lastNative($ticket, 'followup');
+        return $this->lastNative($ticket, 'followup', $type);
     }
 
-    public function lastNative(int $ticket, string $kind): int
+    public function lastNative(int $ticket, string $kind, string $type = 'Ticket'): int
     {
         global $DB;
-        $where = match ($kind) {
-            'task', 'approval' => ['tickets_id' => $ticket],
-            'solution', 'followup' => ['itemtype' => 'Ticket', 'items_id' => $ticket],
-            default => throw new RuntimeException('Invalid content type.'),
-        };
-        $table = match ($kind) {
-            'task' => 'glpi_tickettasks',
-            'approval' => 'glpi_ticketvalidations',
-            'solution' => 'glpi_itilsolutions',
-            'followup' => 'glpi_itilfollowups',
+        $ref = ItemRef::of($type, $ticket);
+        $where = $ref->nativeWhere($kind);
+        $table = match ($ref->nativeClass($kind)) {
+            \TicketTask::class => 'glpi_tickettasks',
+            \ChangeTask::class => 'glpi_changetasks',
+            \TicketValidation::class => 'glpi_ticketvalidations',
+            \ChangeValidation::class => 'glpi_changevalidations',
+            \ITILSolution::class => 'glpi_itilsolutions',
+            \ITILFollowup::class => 'glpi_itilfollowups',
+            default => throw new RuntimeException('Invalid native class.'),
         };
         foreach ($DB->request(['FROM' => $table, 'SELECT' => ['id'], 'WHERE' => $where, 'ORDER' => ['id DESC'], 'LIMIT' => 1]) as $row) {
             return (int)$row['id'];
@@ -231,12 +231,13 @@ final class Repository
     public function create(array $data): int
     {
         global $DB;
-        $data = array_replace($data, Policy::scheduleOptions($data));
+        $ref = ItemRef::fromRow($data);
+        $data = array_replace($data, $ref->storage(), Policy::scheduleOptions($data));
         $data['attachments_summary'] = empty($data['attachments']) ? null
             : json_encode(Attachments::metadata($data['attachments']), JSON_THROW_ON_ERROR);
         $data['last_native_id'] = $data['kind'] === 'followup'
             ? (int)($data['last_followup_id'] ?? 0)
-            : $this->lastNative((int)$data['tickets_id'], (string)$data['kind']);
+            : $this->lastNative($ref->id, (string)$data['kind'], $ref->type);
         $data['state'] = 'pending';
         $data['created_utc'] = $data['updated_utc'] = Policy::now();
         $DB->beginTransaction();
@@ -273,6 +274,10 @@ final class Repository
     public function transitionInTransaction(array $row, string $to, array $fields, int $actor, string $event): bool
     {
         global $DB;
+        // Never update a parent reference through a publication/edit/review transition.
+        if (array_intersect_key($fields, array_flip(['itemtype', 'tickets_id', 'changes_id'])) !== []) {
+            return false;
+        }
         if (!Policy::permits($row['state'], $to)) {
             return false;
         }
@@ -303,9 +308,10 @@ final class Repository
             $fields = array_replace($fields, Policy::scheduleOptions(array_replace($row, $fields)));
             if ($event === 'edited' || $event === 'rescheduled') {
                 $kind = $row['kind'] ?? 'followup';
+                $ref = ItemRef::fromRow($row);
                 $fields['last_native_id'] = $kind === 'followup'
                     ? (int)($fields['last_followup_id'] ?? $row['last_followup_id'])
-                    : $this->lastNative((int)$row['tickets_id'], $kind);
+                    : $this->lastNative($ref->id, $kind, $ref->type);
             }
         }
         if (in_array($to, ['published', 'cancelled'], true)) {
@@ -319,7 +325,14 @@ final class Repository
             !$DB->update(
                 self::TABLE,
                 ['state' => $to, 'updated_utc' => Policy::now(), 'revision' => (int)$row['revision'] + 1] + $fields,
-                ['id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision']]
+                [
+                    'id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision'],
+                    // Include identity in the CAS predicate, even for malformed durable claims
+                    // that the worker must mark suspended without publishing.
+                    'itemtype' => (string)($row['itemtype'] ?? 'Ticket'),
+                    'tickets_id' => (int)($row['tickets_id'] ?? 0),
+                    'changes_id' => (int)($row['changes_id'] ?? 0),
+                ]
             )
         ) {
             throw new RuntimeException('Cannot update message.');

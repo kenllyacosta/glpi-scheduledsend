@@ -8,7 +8,7 @@ use CalendarSegment;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use RuntimeException;
-use Ticket;
+use CommonITILObject;
 
 /**
  * Next working DAY opening, interpreted in the explicitly selected scheduling zone.
@@ -16,7 +16,7 @@ use Ticket;
  */
 final class CalendarSchedule
 {
-    public static function due(string $preset, string $zone, Ticket $ticket, ?string $custom = null): string
+    public static function due(string $preset, string $zone, CommonITILObject $ticket, ?string $custom = null): string
     {
         if ($preset !== 'business') {
             return Policy::due($preset === 'custom' ? ($custom ?? '') : $preset, null, $zone);

@@ -9,6 +9,8 @@ namespace GlpiPlugin\Scheduledsend {
         public static int $extra = 0;
         public static bool $private = false;
         public static bool $approval = false;
+        public static bool $changePrivate = false;
+        public static bool $changeApproval = false;
 
         public static function allowed(int $rights): bool
         {
@@ -16,18 +18,26 @@ namespace GlpiPlugin\Scheduledsend {
         }
         public static function admin(): bool { return self::$admin; }
         public static function user(): int { return 7; }
-        public static function canReadRow(array $row, ?object $ticket = null): bool
+        public static function canReadRow(array $row, ?object $parent = null): bool
         {
+            // Require the object to prove the report supplied the concrete native parent.
+            if ($parent === null || ItemRef::fromRow($row)->type !== $parent->type) {
+                return false;
+            }
+            $private = $parent->type === 'Change' ? self::$changePrivate : self::$private;
+            $approval = $parent->type === 'Change' ? self::$changeApproval : self::$approval;
             return $row['kind'] === 'approval'
-                ? self::$approval && $ticket !== null && !(bool)$row['is_private']
-                : !(bool)$row['is_private'] || self::$private;
+                ? $approval && !(bool)$row['is_private']
+                : !(bool)$row['is_private'] || $private;
         }
-        public static function ticket(int $id, int $right): object
+        public static function item(ItemRef $ref, int $right): object
         {
-            if ($id === 13 || $right !== READ) {
+            // Opposite ACL outcomes for equal numerical IDs prove type-separated caching.
+            $denied = $ref->type === 'Ticket' ? 13 : 11;
+            if ($ref->id === $denied || $right !== READ) {
                 throw new \RuntimeException('Denied.');
             }
-            return (object)['fields' => ['entities_id' => $id === 14 ? 2 : 0]];
+            return (object)['type' => $ref->type, 'fields' => ['entities_id' => $ref->id === 14 ? 2 : 0]];
         }
     }
     final class Repository
@@ -38,6 +48,7 @@ namespace GlpiPlugin\Scheduledsend {
 }
 namespace {
     use GlpiPlugin\Scheduledsend\Access;
+    use GlpiPlugin\Scheduledsend\ItemRef;
     use GlpiPlugin\Scheduledsend\ReportFilter;
     use GlpiPlugin\Scheduledsend\Reports;
 
@@ -55,7 +66,7 @@ namespace {
         public function __construct(private array $messages, private array $events) {}
         public function request(array $query): iterable
         {
-            if (in_array('body', $query['SELECT'], true) || in_array('*', $query['SELECT'], true)) {
+            if (array_intersect(['body', 'attachments', 'attachments_summary', 'approval_approver_id', '*'], $query['SELECT'])) {
                 throw new \LogicException('Metadata-only SELECT contract broken.');
             }
             $data = $query['FROM'] === 'messages' ? $this->messages : $this->events;
@@ -92,6 +103,7 @@ namespace {
         }
     }
 
+    require_once dirname(__DIR__).'/src/ItemRef.php';
     require_once dirname(__DIR__).'/src/ReportFilter.php';
     require_once dirname(__DIR__).'/src/Reports.php';
 
@@ -115,7 +127,7 @@ namespace {
     }
     $now = new DateTimeImmutable('2026-12-15T00:00:00Z');
     $base = [
-        'id'=>1, 'tickets_id'=>11, 'users_id'=>7, 'entities_id'=>0,
+        'id'=>1, 'tickets_id'=>11, 'changes_id'=>0, 'itemtype'=>'Ticket', 'users_id'=>7, 'entities_id'=>0,
         'kind'=>'followup', 'state'=>'published', 'is_private'=>0,
         'created_utc'=>'2026-12-14 00:00:00', 'due_utc'=>'2026-12-14 12:00:00',
         'updated_utc'=>'2026-12-14 12:02:00', 'published_utc'=>'2026-12-14 12:02:00',
@@ -148,6 +160,9 @@ namespace {
         ['state'=>'bad'], ['kind'=>'bad'], ['from'=>'2026-02-30'], ['from'=>'2024-01-01'],
         ['from'=>'2026-12-16'], ['ticket'=>['1']], ['author'=>'1 OR 1=1'],
         ['scope'=>'unknown'], ['format'=>'html<script>'], ['entity'=>'-1'],
+        ['change'=>'0'], ['change'=>['1']], ['itemtype'=>'User'], ['itemtype'=>['Change']],
+        ['ticket'=>'11','change'=>'11'], ['ticket'=>'11','itemtype'=>'Change'],
+        ['change'=>'11','itemtype'=>'Ticket'],
         ['page'=>'0'], ['sort'=>'inject'], ['mode'=>['audit']],
     ] as $bad) {
         rejects(static fn() => ReportFilter::parse($bad, $now), InvalidArgumentException::class,
@@ -211,5 +226,55 @@ namespace {
     check($reports->sends($approvalFilter) === [], 'approval report denies rows without current native creation right');
     Access::$approval = true;
     check(array_column($reports->sends($approvalFilter), 'id') === [20], 'approval filter respects current ticket ACL and denies private/cross-entity rows');
+    // Shared native ID space is NOT interchangeable. Exercise both directions
+    // of the cache, typed filters, privacy, approval and authorized audit/CSV.
+    Access::$approval = false;
+    $change = static fn ($data) => $data + ['tickets_id'=>0, 'changes_id'=>13, 'itemtype'=>'Change'] + $base;
+    $DB = new ReportFixtureDb([
+        $merge(['id'=>40, 'tickets_id'=>11]),
+        $change(['id'=>39, 'changes_id'=>11]), // same ID as readable ticket, Change denied
+        $change(['id'=>38, 'changes_id'=>13]),
+        $merge(['id'=>37, 'tickets_id'=>13]), // same ID as readable change, Ticket denied
+        $change(['id'=>36, 'is_private'=>1]),
+        $change(['id'=>35, 'kind'=>'approval', 'approval_approver_id'=>42]),
+        $change(['id'=>34, 'changes_id'=>14]), // moved outside entity
+        $change(['id'=>33, 'tickets_id'=>11]), // malformed dual reference
+        $merge(['id'=>32, 'itemtype'=>'User']), // unsupported object
+        $change(['id'=>31, 'users_id'=>9]), // outside own scope
+        $change(['id'=>30, 'entities_id'=>2]), // outside active scope
+    ], [
+        ['id'=>40, 'messages_id'=>40, 'entities_id'=>0, 'users_id'=>0, 'event'=>'published', 'at_utc'=>'2026-12-14 12:02:00'],
+        ['id'=>39, 'messages_id'=>39, 'entities_id'=>0, 'users_id'=>0, 'event'=>'published', 'at_utc'=>'2026-12-14 12:02:00'],
+        ['id'=>38, 'messages_id'=>38, 'entities_id'=>0, 'users_id'=>0, 'event'=>'published', 'at_utc'=>'2026-12-14 12:02:00'],
+        ['id'=>37, 'messages_id'=>37, 'entities_id'=>0, 'users_id'=>0, 'event'=>'published', 'at_utc'=>'2026-12-14 12:02:00'],
+        ['id'=>36, 'messages_id'=>38, 'entities_id'=>2, 'users_id'=>0, 'event'=>'published', 'at_utc'=>'2026-12-14 12:02:00'],
+    ]);
+    $mixed = $reports->sends($filters);
+    check(array_column($mixed, 'id') === [40,38], 'same numeric ID never shares Ticket/Change ACL cache; malformed rows denied');
+    check(array_column($mixed, 'itemtype') === ['Ticket','Change'], 'typed metadata exposes only authorized object types');
+    check($mixed[1]['tickets_id'] === 0 && $mixed[1]['changes_id'] === 13, 'Change does not populate legacy ticket field');
+    check(array_column($reports->sends(ReportFilter::parse(['ticket'=>'11'], $now)), 'id') === [40], 'legacy ticket filter is Ticket-only');
+    check($reports->sends(ReportFilter::parse(['ticket'=>'13'], $now)) === [], 'ticket filter cannot match authorized Change with same ID');
+    check(array_column($reports->sends(ReportFilter::parse(['change'=>'13'], $now)), 'id') === [38], 'Change ID filter is Change-only');
+    check($reports->sends(ReportFilter::parse(['change'=>'11'], $now)) === [], 'change filter cannot match authorized Ticket with same ID');
+    check(array_column($reports->sends(ReportFilter::parse(['itemtype'=>'Change'], $now)), 'id') === [38], 'type-only filter retains scope and native ACL');
+    check(array_column($reports->sends(ReportFilter::parse(['itemtype'=>'Ticket'], $now)), 'id') === [40], 'Ticket type filter excludes Change rows');
+    Access::$private = true;
+    Access::$approval = true;
+    check(array_column($reports->sends($filters), 'id') === [40,38], 'ticket-specific private and approval rights do not grant Change visibility');
+    Access::$changePrivate = true;
+    check(array_column($reports->sends($filters), 'id') === [40,38,36], 'Change private visibility rechecked per row despite shared parent cache');
+    Access::$changeApproval = true;
+    $changeApproval = $reports->sends(ReportFilter::parse(['itemtype'=>'Change','kind'=>'approval'], $now));
+    check(array_column($changeApproval, 'id') === [35], 'Change approval report retains native rights');
+    check(!isset($changeApproval[0]['approval_approver_id']), 'Change approval identity remains confidential');
+    $mixedEvents = $reports->events($ownAudit);
+    check(array_column($mixedEvents, 'id') === [40,38], 'audit excludes unreadable objects despite overlapping IDs and moved event');
+    check(array_column($mixedEvents, 'itemtype') === ['Ticket','Change'], 'audit includes exact inherited parent identity');
+    $mixedCsv = Reports::csv($mixed, false);
+    $auditCsv = Reports::csv($mixedEvents, true);
+    check(str_ends_with(explode("\n", $mixedCsv)[0], ',itemtype,changes_id'), 'send CSV adds typed columns without reordering legacy headers');
+    check(str_ends_with(explode("\n", $auditCsv)[0], ',itemtype,changes_id'), 'audit CSV adds typed columns without reordering legacy headers');
+    check(str_contains($mixedCsv, ',Change,13') && !str_contains($mixedCsv, 'approval_approver_id'), 'CSV typed metadata excludes approval identity');
     echo "PASS $checks independent report tests\n";
 }

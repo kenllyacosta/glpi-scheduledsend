@@ -1,6 +1,6 @@
 {
   "name": "asotech/glpi-scheduledsend",
-  "description": "Scheduled ticket publications for GLPI",
+  "description": "Scheduled ticket and change publications for GLPI",
   "type": "glpi-plugin",
   "license": "GPL-3.0-or-later",
   "require": {
@@ -28,7 +28,9 @@
       "@php tests/reports-rc.php",
       "@php tests/install-defaults.php",
       "@php tests/approvals.php",
-      "@php tests/mentions.php"
+      "@php tests/mentions.php",
+      "@php tests/change-native.php",
+      "@php tests/change-repository.php"
     ],
     "style": "@php tools/check-style.php"
   }

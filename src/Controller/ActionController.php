@@ -13,7 +13,7 @@ use Session;
 use Plugin;
 use Profile;
 use ProfileRight;
-use Ticket;
+use CommonITILObject;
 use RuntimeException;
 use GlpiPlugin\Scheduledsend\Access;
 use GlpiPlugin\Scheduledsend\Content;
@@ -24,6 +24,7 @@ use GlpiPlugin\Scheduledsend\EntitySettings;
 use GlpiPlugin\Scheduledsend\FormInput;
 use GlpiPlugin\Scheduledsend\Forms;
 use GlpiPlugin\Scheduledsend\I18n;
+use GlpiPlugin\Scheduledsend\ItemRef;
 use GlpiPlugin\Scheduledsend\Policy;
 use GlpiPlugin\Scheduledsend\Recovery;
 use GlpiPlugin\Scheduledsend\RecoveryTab;
@@ -38,38 +39,46 @@ final class ActionController extends AbstractController
     {
         global $CFG_GLPI;
         Session::checkLoginUser();
-        if (!$request->isMethod('POST') || !Plugin::isPluginActive('scheduledsend') || !Forms::verify()) {
+        if (!$request->isMethod('POST') || !Plugin::isPluginActive('scheduledsend')) {
             return new Response('Forbidden', 403);
         }
         $redirect = $CFG_GLPI['root_doc'] . '/front/central.php';
         $action = $_POST['action'] ?? '';
+        // The per-item HMAC prohibits replaying a token for an equally numbered
+        // Ticket/Change or another parent. The profile editor keeps its general session token.
+        try {
+            $ref = $action === 'profile' ? null : Forms::itemRef();
+        } catch (\Throwable) {
+            return new Response('Forbidden', 403);
+        }
+        if (!Forms::verify($ref)) {
+            return new Response('Forbidden', 403);
+        }
         try {
             if ($action === 'profile') {
                 $redirect = self::saveProfile();
             } elseif ($action === 'reconcile') {
-                $ticketId = Forms::positive($_POST['ticket'] ?? null);
-                Recovery::ticket($ticketId);
-                $redirect = Forms::ticketUrl($ticketId, RecoveryTab::class);
+                Recovery::ticket($ref->id, $ref->type);
+                $redirect = Forms::ticketUrl($ref->id, RecoveryTab::class, $ref->type);
                 if (
                     Forms::value('confirm') !== '1'
-                    || !Recovery::review($ticketId, Forms::positive($_POST['id'] ?? null), Forms::value('revision'), Forms::value('outcome'), Forms::value('reference'))
+                    || !Recovery::review($ref->id, Forms::positive($_POST['id'] ?? null), Forms::value('revision'), Forms::value('outcome'), Forms::value('reference'), $ref->type)
                 ) {
                     throw new RuntimeException('Review refused.');
                 }
                 Session::addMessageAfterRedirect(I18n::t('Review saved.'));
             } else {
-                $ticketId = Forms::positive($_POST['ticket'] ?? null);
-                // Establish native ticket/READ authorization before forming a redirect.
+                // Establish native item/READ authorization before forming a redirect.
                 // Invalid form inputs never navigate an authorized user away from their tab.
-                $ticket = Access::ticket($ticketId, READ);
-                $redirect = Forms::ticketUrl($ticketId, TicketTab::class);
+                $ticket = Access::item($ref, READ);
+                $redirect = Forms::ticketUrl($ref->id, TicketTab::class, $ref->type);
                 $right = match ($action) {
                     'create' => CREATE,
                     'edit', 'publish_now' => UPDATE,
                     'cancel' => DELETE,
                     default => throw new RuntimeException('Forbidden'),
                 };
-                $ticket = Access::ticket($ticketId, $right | READ);
+                $ticket = Access::item($ref, $right | READ);
                 self::schedule($ticket, $action);
             }
         } catch (\Throwable) {
@@ -108,12 +117,13 @@ final class ActionController extends AbstractController
         return $CFG_GLPI['root_doc'] . '/front/profile.form.php?id=' . $id;
     }
 
-    private static function schedule(Ticket $ticket, string $action): void
+    private static function schedule(CommonITILObject $ticket, string $action): void
     {
         $repo = new Repository();
-        $ticketId = (int)$ticket->getID();
+        $ref = ItemRef::fromItem($ticket);
+        $ticketId = $ref->id;
         $entity = (int)$ticket->fields['entities_id'];
-        $scope = Drafts::scope($ticketId, $entity, Access::user(), Access::profile());
+        $scope = Drafts::scope($ticketId, $entity, Access::user(), Access::profile(), $ref->type);
         $row = null;
         if ($action !== 'create') {
             $row = self::findOwn($repo, $ticket);
@@ -224,12 +234,12 @@ final class ActionController extends AbstractController
         $fields += [
             'profiles_id' => Access::profile(),
             'ticket_date_mod' => (string)$ticket->fields['date_mod'],
-            'last_followup_id' => $repo->lastFollowup($ticketId),
+            'last_followup_id' => $repo->lastFollowup($ticketId, $ref->type),
         ];
         if ($action === 'create') {
             // New attachments are staged as private plugin payload in the same row.
-            $repo->create($fields + [
-                'tickets_id' => $ticketId, 'entities_id' => $entity, 'users_id' => Access::user(),
+            $repo->create($fields + $ref->storage() + [
+                'entities_id' => $entity, 'users_id' => Access::user(),
                 'attachments' => $attachments,
             ]);
         } elseif (!$repo->transition($row, 'pending', $fields, Access::user(), 'edited')) {
@@ -238,12 +248,12 @@ final class ActionController extends AbstractController
         Session::addMessageAfterRedirect(I18n::t('Scheduled send saved.'));
     }
 
-    private static function findOwn(Repository $repo, Ticket $ticket): array
+    private static function findOwn(Repository $repo, CommonITILObject $ticket): array
     {
         $row = $repo->find(Forms::positive($_POST['id'] ?? null));
         if (
             !$row || !Access::canReadRow($row, $ticket) || (int)$row['users_id'] !== Access::user()
-            || (int)$row['tickets_id'] !== (int)$ticket->getID()
+            || ItemRef::fromRow($row) != ItemRef::fromItem($ticket)
             || (int)$row['entities_id'] !== (int)$ticket->fields['entities_id']
             || (string)$row['revision'] !== Forms::value('revision')
         ) {

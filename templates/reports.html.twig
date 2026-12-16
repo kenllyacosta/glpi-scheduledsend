@@ -104,6 +104,19 @@
                         <label class="form-label" for="ss-report-ticket">{{ labels['Ticket ID'] }}</label>
                         <input class="form-control" type="number" min="1" step="1" name="ticket" id="ss-report-ticket" value="{{ filters.ticket ?? '' }}">
                     </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="ss-report-change">{{ labels['Change ID'] }}</label>
+                        <input class="form-control" type="number" min="1" step="1" name="change" id="ss-report-change" value="{{ filters.change ?? '' }}">
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label" for="ss-report-itemtype">{{ labels['Object type'] }}</label>
+                        <select class="form-select" id="ss-report-itemtype" name="itemtype">
+                            <option value="">{{ labels['All'] }}</option>
+                            {% for type in ['Ticket', 'Change'] %}
+                                <option value="{{ type }}" {{ filters.itemtype == type ? 'selected' }}>{{ labels[type] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     {% if allow_all %}
                         <div class="col-6 col-md-3">
                             <label class="form-label" for="ss-report-author">{{ labels['Author ID'] }}</label>
@@ -168,7 +181,7 @@
                 <h3 class="card-title">{{ audit ? labels['Audit'] : labels['Send list'] }}</h3>
                 <span class="small text-muted">{{ labels['Rows'] }}: {{ result.total }}</span>
             </div>
-            <div class="small text-muted">{{ labels['Only ticket and entity metadata accessible to your current profile is shown.'] }}</div>
+            <div class="small text-muted">{{ labels['Only object and entity metadata accessible to your current profile is shown.'] }}</div>
         </header>
         <div class="table-responsive">
             <table class="table table-vcenter card-table">
@@ -176,7 +189,7 @@
                     <thead><tr>
                         <th scope="col">{{ labels['Event ID'] }}</th>
                         <th scope="col">{{ labels['Message ID'] }}</th>
-                        <th scope="col">{{ labels['Ticket ID'] }}</th>
+                        <th scope="col">{{ labels['Native object'] }}</th>
                         <th scope="col">{{ labels['Entity ID'] }}</th>
                         <th scope="col">{{ labels['Actor ID'] }}</th>
                         <th scope="col">{{ labels['Operation'] }}</th>
@@ -186,7 +199,10 @@
                         {% for row in result.rows %}
                             <tr>
                                 <td>#{{ row.id }}</td><td>#{{ row.messages_id }}</td>
-                                <td><a href="{{ ticket_url ~ row.tickets_id }}">#{{ row.tickets_id }}</a></td>
+                                <td>
+                                    {% set item_id = row.itemtype == 'Change' ? row.changes_id : row.tickets_id %}
+                                    <a href="{{ item_urls[row.itemtype] ~ item_id }}">{{ labels[row.itemtype] }} #{{ item_id }}</a>
+                                </td>
                                 <td>{{ row.entities_id }}</td><td>{{ row.users_id > 0 ? row.users_id : labels['System'] }}</td>
                                 <td>{{ row.event }}</td><td class="text-nowrap">{{ row.at_utc }}</td>
                             </tr>
@@ -197,7 +213,7 @@
                 {% else %}
                     <thead><tr>
                         <th scope="col">{{ labels['Message ID'] }}</th>
-                        <th scope="col">{{ labels['Ticket ID'] }}</th>
+                        <th scope="col">{{ labels['Native object'] }}</th>
                         <th scope="col">{{ labels['Type'] }}</th>
                         <th scope="col">{{ labels['State'] }}</th>
                         <th scope="col">{{ labels['Author ID'] }}</th>
@@ -215,7 +231,10 @@
                     <tbody>
                         {% for row in result.rows %}
                             <tr>
-                                <td>#{{ row.id }}</td><td><a href="{{ ticket_url ~ row.tickets_id }}">#{{ row.tickets_id }}</a></td>
+                                <td>#{{ row.id }}</td><td>
+                                    {% set item_id = row.itemtype == 'Change' ? row.changes_id : row.tickets_id %}
+                                    <a href="{{ item_urls[row.itemtype] ~ item_id }}">{{ labels[row.itemtype] }} #{{ item_id }}</a>
+                                </td>
                                 <td>{{ kinds[row.kind] }}</td>
                                 <td><span class="badge {{ row.state == 'published' ? 'bg-success text-white' : (row.state == 'failed' ? 'bg-danger text-white' : (row.state in ['pending','processing','retry_wait','suspended'] ? 'bg-warning text-dark' : 'bg-secondary text-white')) }}">{{ states[row.state] }}</span></td>
                                 <td>{{ row.users_id }}</td><td>{{ row.entities_id }}</td>

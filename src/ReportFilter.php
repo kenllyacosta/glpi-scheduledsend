@@ -13,6 +13,7 @@ final class ReportFilter
 {
     public const STATES = ['pending', 'processing', 'retry_wait', 'published', 'cancelled', 'failed', 'suspended', 'reconciled'];
     public const KINDS = ['followup', 'task', 'solution', 'approval'];
+    public const ITEMTYPES = ['Ticket', 'Change'];
     public const PER_PAGE = 25;
 
     public static function parse(array $input, ?DateTimeImmutable $now = null): array
@@ -30,10 +31,16 @@ final class ReportFilter
         $mode = self::value($input, 'mode', 'sends');
         $format = self::value($input, 'format', 'html');
         $sort = self::value($input, 'sort', 'newest');
+        $itemtype = self::value($input, 'itemtype', '');
+        $ticket = self::id($input, 'ticket');
+        $change = self::id($input, 'change');
 
         if (
             ($state !== '' && !in_array($state, self::STATES, true))
             || ($kind !== '' && !in_array($kind, self::KINDS, true))
+            || ($itemtype !== '' && !in_array($itemtype, self::ITEMTYPES, true))
+            || ($ticket !== null && ($change !== null || $itemtype === 'Change'))
+            || ($change !== null && $itemtype === 'Ticket')
             || !in_array($scope, ['own', 'all'], true)
             || !in_array($mode, ['sends', 'audit'], true)
             || !in_array($format, ['html', 'csv'], true)
@@ -52,7 +59,9 @@ final class ReportFilter
             'format' => $format,
             'sort' => $mode === 'audit' && $sort === 'due' ? 'newest' : $sort,
             'message' => self::id($input, 'message'),
-            'ticket' => self::id($input, 'ticket'),
+            'ticket' => $ticket,
+            'change' => $change,
+            'itemtype' => $itemtype,
             'author' => self::id($input, 'author'),
             'entity' => self::id($input, 'entity', true),
             'page' => self::id($input, 'page') ?? 1,
@@ -103,7 +112,16 @@ final class ReportFilter
         if (!$all) {
             $where['users_id'] = $owner;
         }
-        foreach (['message' => 'id', 'ticket' => 'tickets_id', 'author' => 'users_id', 'entity' => 'entities_id'] as $filter => $field) {
+        // The old ticket parameter remains Ticket-only. Never match a
+        // different native object by its coincidentally equal integer ID.
+        if ($filters['ticket'] !== null) {
+            $where[] = ItemRef::of('Ticket', $filters['ticket'])->criteria();
+        } elseif (($filters['change'] ?? null) !== null) {
+            $where[] = ItemRef::of('Change', $filters['change'])->criteria();
+        } elseif (($filters['itemtype'] ?? '') !== '') {
+            $where['itemtype'] = $filters['itemtype'];
+        }
+        foreach (['message' => 'id', 'author' => 'users_id', 'entity' => 'entities_id'] as $filter => $field) {
             if ($filters[$filter] !== null) {
                 // Nested predicates avoid replacing the authoritative entity/owner scope.
                 $where[] = [$field => $filters[$filter]];

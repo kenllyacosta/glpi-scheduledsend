@@ -1,6 +1,6 @@
 # Installation and upgrade — v1.0.0 stable / next candidate
 
-The tagged stable commands below install v1.0.0. For 1.1.0-rc.1, use the verified Actions candidate runtime only in a dedicated GLPI 12.0.3 lab; do not assume a public candidate tag or release exists. See QA-1.1.0.md.
+The tagged stable commands below install v1.0.0. For 1.1.0-rc.2, use the verified Actions candidate runtime only in a dedicated GLPI 12.0.3 lab; do not assume a public candidate tag or release exists. See QA-1.1.0-RC2.md.
 
 Target: GLPI 12.0.3, PHP 8.3 (DOM, fileinfo, mysqli), MariaDB 10.11. Commands below assume Ubuntu, GLPI at `/var/www/glpi`, web user `www-data` and an authorized administrator named `glpi`; adapt these after inspecting your instance. Use a trusted shell account. No changes to GLPI core.
 

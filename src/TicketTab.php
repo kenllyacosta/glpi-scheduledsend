@@ -7,7 +7,9 @@ namespace GlpiPlugin\Scheduledsend;
 use CommonGLPI;
 use CommonDBTM;
 use Glpi\Application\View\TemplateRenderer;
+use CommonITILObject;
 use Ticket;
+use Change;
 
 final class TicketTab extends CommonDBTM
 {
@@ -25,11 +27,11 @@ final class TicketTab extends CommonDBTM
 
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
-        if (!$item instanceof Ticket || $withtemplate || !Access::allowed(READ)) {
+        if (!($item instanceof Ticket || $item instanceof Change) || $withtemplate || !Access::allowed(READ)) {
             return '';
         }
         try {
-            Access::ticket($item->getID(), READ);
+            Access::item(ItemRef::fromItem($item), READ);
         } catch (\Throwable) {
             return '';
         }
@@ -38,19 +40,20 @@ final class TicketTab extends CommonDBTM
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
     {
-        if (!$item instanceof Ticket || $withtemplate) {
+        if (!($item instanceof Ticket || $item instanceof Change) || $withtemplate) {
             return false;
         }
         try {
-            $ticket = Access::ticket($item->getID(), READ);
+            $ticket = Access::item(ItemRef::fromItem($item), READ);
             $settings = EntitySettings::forEntity((int)$ticket->fields['entities_id']);
         } catch (\Throwable) {
             return false;
         }
 
         $entity = (int)$ticket->fields['entities_id'];
-        $ticketId = (int)$ticket->getID();
-        $scope = Drafts::scope($ticketId, $entity, Access::user(), Access::profile());
+        $ref = ItemRef::fromItem($ticket);
+        $ticketId = $ref->id;
+        $scope = Drafts::scope($ticketId, $entity, Access::user(), Access::profile(), $ref->type);
         $draft = Drafts::pull($scope);
         $canCreate = $settings['enabled'] && Access::allowed(CREATE);
         $canRequestApproval = $canCreate && Access::canRequestApproval($ticket);
@@ -81,7 +84,7 @@ final class TicketTab extends CommonDBTM
 
         $repo = new Repository();
         $rows = [];
-        foreach ($repo->listOwn($ticketId, $entity, Access::user()) as $row) {
+        foreach ($repo->listOwn($ticketId, $entity, Access::user(), 0, $ref->type) as $row) {
             if (Access::canReadRow($row, $ticket)) {
                 $rows[] = self::viewRow($ticket, $row, $settings, $draft);
             }
@@ -96,13 +99,13 @@ final class TicketTab extends CommonDBTM
             'Attempts', 'Published item ID', 'Edit and reschedule', 'Save changes',
             'Cancel send', 'Confirm cancellation', 'Content type', 'Follow-up', 'Task', 'Solution',
             'Approval request', 'Approver', 'Approver ID',
-            'Task duration (seconds)', 'Ticket changes', 'Suspend if changed', 'Cancel if changed',
+            'Task duration (seconds)', 'Item changes', 'Suspend if changed', 'Cancel if changed',
             'Publish if still eligible', 'Safe retries', 'Retry delay (seconds)', 'Retry scheduled',
             'Next retry', 'Publish on next cron', 'Confirm immediate publication',
             'The message remains private to its authorized author until publication.',
             'Choose an IANA time zone; the selected zone applies to the date and quick options.',
             'Publication cannot be retried automatically.',
-            'Solutions and approval requests must be public and cannot ignore ticket changes.',
+            'Solutions and approval requests must be public and cannot ignore item changes.',
             'Solutions and approval requests must be public.',
             'Cancel and create a new send to change the approver.',
             'Choose an approver only for approval requests. The current native default approval step is used at publication.',
@@ -110,7 +113,7 @@ final class TicketTab extends CommonDBTM
             'Approval visibility follows native GLPI approval permissions.',
             'Retries apply only to proven transient failures before publication.',
             'Embedded images are not supported.',
-            '@mentions are available only in public follow-ups, tasks and solutions, for existing authorized ticket actors.',
+            '@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.',
             'Attachments are available only for public messages.',
             'Attachments are disabled or the local scanner is unavailable.',
             'Up to 2 files, 2 MB total; PDF, text, PNG or JPEG. Files are linked at publication. Email attachments follow native behavior.',
@@ -121,9 +124,9 @@ final class TicketTab extends CommonDBTM
 
         TemplateRenderer::getInstance()->display('@scheduledsend/ticket_tab.html.twig', [
             'action_url' => Forms::url(),
-            'token' => Forms::token(),
+            'token' => Forms::token($ref),
             'create_nonce' => $canCreate ? Drafts::nonce($scope) : '',
-            'ticket' => $ticketId, 'zones' => Forms::zoneChoices(),
+            'ticket' => $ticketId, 'itemtype' => $ref->type, 'zones' => Forms::zoneChoices(),
             'mention_options' => Mentions::options($ticket),
             'can_create' => $canCreate, 'enabled' => $settings['enabled'],
             'can_request_approval' => $canRequestApproval,
@@ -144,7 +147,7 @@ final class TicketTab extends CommonDBTM
         return array_map([I18n::class, 't'], $errors);
     }
 
-    private static function viewRow(Ticket $ticket, array $row, array $settings, ?array $draft): array
+    private static function viewRow(CommonITILObject $ticket, array $row, array $settings, ?array $draft): array
     {
         $id = (int)$row['id'];
         $state = (string)$row['state'];

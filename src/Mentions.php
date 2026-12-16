@@ -5,6 +5,8 @@
 namespace GlpiPlugin\Scheduledsend;
 
 use CommonITILActor;
+use CommonITILObject;
+use Change;
 use Glpi\RichText\UserMention;
 use InvalidArgumentException;
 use ITILFollowup;
@@ -34,7 +36,7 @@ final class Mentions
      * The editor is shared across kinds; actual kind and visibility are enforced server-side.
      * The finite list is for UX only and never substitutes for authorization on submission.
      */
-    public static function options(Ticket $ticket): array
+    public static function options(CommonITILObject $ticket): array
     {
         $data = ['enabled' => false, 'full' => false, 'users' => []];
         try {
@@ -63,7 +65,7 @@ final class Mentions
      * The native handler will send its configured user_mention event; DO NOT invoke it here.
      * The handler auto-adds non-actors as observers, so this plugin never authorizes such recipients.
      */
-    public static function assertEligible(Ticket $ticket, string $html, string $kind, bool $private, bool $lockActor = false): string
+    public static function assertEligible(CommonITILObject $ticket, string $html, string $kind, bool $private, bool $lockActor = false): string
     {
         $mentions = Content::mentions($html);
         self::assertNativeParity($html, array_keys($mentions));
@@ -80,7 +82,7 @@ final class Mentions
                 // A GLPI actor deletion can occur before its ticket date_mod update. Lock
                 // the existing direct relationship itself, and require agreement with the
                 // transaction snapshot used by native UserMention's observer check.
-                $current = self::lockActorRoles((int)$ticket->getID(), $id);
+                $current = self::lockActorRoles(ItemRef::fromItem($ticket), $id);
                 sort($current);
                 sort($roles);
                 if ($current !== $roles) {
@@ -119,15 +121,16 @@ final class Mentions
     }
 
     /** @return array<int, array<int, int>> Direct user IDs => ticket actor roles. */
-    private static function roles(Ticket $ticket, ?int $id = null): array
+    private static function roles(CommonITILObject $ticket, ?int $id = null): array
     {
         global $DB;
-        $where = ['tickets_id' => $ticket->getID()];
+        $ref = ItemRef::fromItem($ticket);
+        $where = [$ref->foreignKey() => $ref->id];
         if ($id !== null) {
             $where['users_id'] = $id;
         }
         $actors = [];
-        foreach ($DB->request(['SELECT' => ['users_id', 'type'], 'FROM' => 'glpi_tickets_users', 'WHERE' => $where]) as $row) {
+        foreach ($DB->request(['SELECT' => ['users_id', 'type'], 'FROM' => $ref->actorTable(), 'WHERE' => $where]) as $row) {
             $uid = (int)$row['users_id'];
             $role = (int)$row['type'];
             if ($uid > 0 && in_array($role, [CommonITILActor::REQUESTER, CommonITILActor::ASSIGN, CommonITILActor::OBSERVER], true)) {
@@ -138,16 +141,16 @@ final class Mentions
     }
 
     /** Caller holds the Worker publication transaction and ticket row lock. */
-    private static function lockActorRoles(int $ticketId, int $id): array
+    private static function lockActorRoles(ItemRef $ref, int $id): array
     {
         global $DB;
-        if ($ticketId < 1 || $id < 1) {
+        if ($id < 1) {
             throw new InvalidArgumentException('Invalid mention target.');
         }
         // GLPI 12.0.3 DBmysqlIterator has no locking read. Only positive, typed
         // integer IDs are interpolated into a static statement; no input SQL fragments.
-        $result = $DB->doQuery('SELECT type FROM glpi_tickets_users WHERE tickets_id = '
-            . $ticketId . ' AND users_id = ' . $id . ' FOR UPDATE');
+        $result = $DB->doQuery('SELECT type FROM ' . $ref->actorTable() . ' WHERE ' . $ref->foreignKey() . ' = '
+            . $ref->id . ' AND users_id = ' . $id . ' FOR UPDATE');
         if (!$result instanceof \mysqli_result) {
             throw new InvalidArgumentException('Mention actor lock unavailable.');
         }
@@ -165,9 +168,10 @@ final class Mentions
         return $roles;
     }
 
-    private static function recipientAllowed(Ticket $ticket, int $id, string $kind, array $roles): bool
+    private static function recipientAllowed(CommonITILObject $ticket, int $id, string $kind, array $roles): bool
     {
         global $DB;
+        $ref = ItemRef::fromItem($ticket);
         $entity = $ticket->getEntityID();
         if ($roles === [] || !Session::haveAccessToEntity($entity) || !User::isValidUserForEntity($id, $entity)) {
             return false;
@@ -187,16 +191,17 @@ final class Mentions
         foreach ($grants as $grant) {
             $profiles[(int)$grant['profiles_id']] = true;
         }
+        $parentRight = $ref->type === Change::class ? Change::$rightname : Ticket::$rightname;
         foreach (array_keys($profiles) as $profile) {
             $rights = [];
             $profileRights = $DB->request([
                 'SELECT' => ['name', 'rights'], 'FROM' => 'glpi_profilerights',
-                'WHERE' => ['profiles_id' => $profile, 'name' => [Ticket::$rightname, ITILFollowup::$rightname, TicketTask::$rightname]],
+                'WHERE' => ['profiles_id' => $profile, 'name' => [$parentRight, ITILFollowup::$rightname, TicketTask::$rightname]],
             ]);
             foreach ($profileRights as $right) {
                 $rights[$right['name']] = (int)$right['rights'];
             }
-            if (self::canSeePublic($rights, $roles, $kind)) {
+            if (self::canSeePublic($rights, $roles, $kind, $ref->type)) {
                 return true;
             }
         }
@@ -204,12 +209,24 @@ final class Mentions
     }
 
     /** Least-privilege subset of native ticket and public item visibility. */
-    public static function canSeePublic(array $rights, array $roles, string $kind): bool
+    public static function canSeePublic(array $rights, array $roles, string $kind, string $type = Ticket::class): bool
     {
-        $ticket = $rights[Ticket::$rightname] ?? 0;
-        $read = ($ticket & Ticket::READALL) !== 0
-            || (($ticket & Ticket::READMY) !== 0 && (in_array(CommonITILActor::REQUESTER, $roles, true) || in_array(CommonITILActor::OBSERVER, $roles, true)))
-            || (($ticket & Ticket::READASSIGN) !== 0 && in_array(CommonITILActor::ASSIGN, $roles, true));
+        if ($type === Change::class) {
+            // GLPI Change::canViewItem(): READMY applies to any direct actor.
+            $change = $rights[Change::$rightname] ?? 0;
+            $read = ($change & Change::READALL) !== 0
+                || (($change & Change::READMY) !== 0
+                    && (in_array(CommonITILActor::REQUESTER, $roles, true)
+                        || in_array(CommonITILActor::OBSERVER, $roles, true)
+                        || in_array(CommonITILActor::ASSIGN, $roles, true)));
+        } elseif ($type === Ticket::class) {
+            $ticket = $rights[Ticket::$rightname] ?? 0;
+            $read = ($ticket & Ticket::READALL) !== 0
+                || (($ticket & Ticket::READMY) !== 0 && (in_array(CommonITILActor::REQUESTER, $roles, true) || in_array(CommonITILActor::OBSERVER, $roles, true)))
+                || (($ticket & Ticket::READASSIGN) !== 0 && in_array(CommonITILActor::ASSIGN, $roles, true));
+        } else {
+            return false;
+        }
         if (!$read || $roles === []) {
             return false;
         }

@@ -82,7 +82,10 @@ final class ReportController extends AbstractController
                 'kinds' => $kindLabels,
                 'filters' => $filters,
                 'url' => $url,
-                'ticket_url' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
+                'item_urls' => [
+                    'Ticket' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
+                    'Change' => $CFG_GLPI['root_doc'] . '/front/change.form.php?id=',
+                ],
                 'links' => $links,
                 'allow_all' => $viewAll,
                 'allow_audit' => $auditAllowed,

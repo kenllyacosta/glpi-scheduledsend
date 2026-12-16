@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-rc.2 — candidate (lab only)
+
+- Integrate ScheduledSend into Support → Changes (native GLPI Change).
+- Use distinct native ChangeTask and ChangeValidation and polymorphic follow-ups and solutions.
+- Add typed parent identity and additive changes_id column; existing ticket data and audit history retain their original IDs and fields.
+- Scope edit/cancel, recovery, mentions, reports and audit to the exact parent type and entity.
+- Keep the stable release gate unchanged; full native Change and Ticket regression is still required.
+
 ## 1.1.0-rc.1 — candidate (lab only)
 - Native rich-text @mentions and scheduled individual approval requests, with revalidation at publication.
 - Preserve existing solution scheduling, migration and entity/profile configuration.

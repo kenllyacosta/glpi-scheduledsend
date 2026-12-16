@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require_once __DIR__.'/../src/Policy.php';
+require_once __DIR__.'/../src/ItemRef.php';
 require_once __DIR__.'/../src/Repository.php';
 require_once __DIR__.'/../src/Access.php';
 
@@ -116,6 +117,8 @@ rcCheck(Access::nativeClass('followup'), 'ITILFollowup', 'followup native class'
 rcCheck(Access::nativeClass('task'), 'TicketTask', 'task native class');
 rcCheck(Access::nativeClass('solution'), 'ITILSolution', 'solution native class');
 rcCheck(Access::nativeClass('approval'), 'TicketValidation', 'approval native class');
+rcCheck(Access::nativeClass('task','Change'), 'ChangeTask', 'Change task native class');
+rcCheck(Access::nativeClass('approval','Change'), 'ChangeValidation', 'Change approval native class');
 rcCheck(Repository::nativeBaseline(['kind'=>'approval','last_native_id'=>29,'last_followup_id'=>99]), 29, 'approval baseline independent');
 try {
     Access::nativeClass('User');
@@ -125,7 +128,7 @@ try {
 }
 
 $ddl = implode("\n", Repository::migrations());
-foreach (['kind','approval_approver_id','native_id','last_native_id','reviewed_native_id','task_duration','change_policy','max_retries','retry_delay','next_attempt_utc','attachments','attachments_summary'] as $column) {
+foreach (['itemtype','changes_id','kind','approval_approver_id','native_id','last_native_id','reviewed_native_id','task_duration','change_policy','max_retries','retry_delay','next_attempt_utc','attachments','attachments_summary'] as $column) {
     rcCheck(str_contains($ddl, 'ADD COLUMN IF NOT EXISTS `'.$column.'`'), true, 'additive migration '.$column);
 }
 rcCheck(preg_match('/\b(DROP|DELETE|TRUNCATE)\b/i', $ddl), 0, 'RC schema migration non-destructive');

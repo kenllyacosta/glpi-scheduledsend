@@ -8,6 +8,7 @@ use CommonDBTM;
 use CommonGLPI;
 use Glpi\Application\View\TemplateRenderer;
 use Ticket;
+use Change;
 
 final class RecoveryTab extends CommonDBTM
 {
@@ -22,11 +23,12 @@ final class RecoveryTab extends CommonDBTM
     }
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
-        if (!$item instanceof Ticket || $withtemplate) {
+        if (!($item instanceof Ticket || $item instanceof Change) || $withtemplate) {
             return '';
         }
         try {
-            Recovery::ticket($item->getID());
+            $ref = ItemRef::fromItem($item);
+            Recovery::ticket($ref->id, $ref->type);
         } catch (\Throwable) {
             return '';
         }
@@ -35,17 +37,18 @@ final class RecoveryTab extends CommonDBTM
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
     {
-        if (!$item instanceof Ticket || $withtemplate) {
+        if (!($item instanceof Ticket || $item instanceof Change) || $withtemplate) {
             return false;
         }
         try {
-            $ticket = Recovery::ticket($item->getID());
+            $ref = ItemRef::fromItem($item);
+            $ticket = Recovery::ticket($ref->id, $ref->type);
         } catch (\Throwable) {
             return false;
         }
         CronHealth::render();
         $rows = [];
-        foreach ((new Repository())->interrupted($ticket->getID(), (int)$ticket->fields['entities_id']) as $row) {
+        foreach ((new Repository())->interrupted($ref->id, (int)$ticket->fields['entities_id'], $ref->type) as $row) {
             if (!Access::canReadRow($row, $ticket)) {
                 continue;
             }
@@ -66,10 +69,10 @@ final class RecoveryTab extends CommonDBTM
                 'can_reference' => true,
             ];
         }
-        $keys = ['Interrupted sends','Publication cannot be retried automatically.','Author ID','Attempts','Last update (UTC)','Reason','Reviewed by','Native item ID','Review outcome','Publication not confirmed','Publication found','I have reviewed the ticket and notifications and understand this will never retry the send.','Review and close without retry','No interrupted sends'];
+        $keys = ['Interrupted sends','Publication cannot be retried automatically.','Author ID','Attempts','Last update (UTC)','Reason','Reviewed by','Native item ID','Review outcome','Publication not confirmed','Publication found','I have reviewed the item and notifications and understand this will never retry the send.','Review and close without retry','No interrupted sends'];
         TemplateRenderer::getInstance()->display('@scheduledsend/recovery_tab.html.twig', [
             'rows' => $rows, 'labels' => array_combine($keys, array_map([I18n::class,'t'], $keys)),
-            'action_url' => Forms::url(), 'token' => Forms::token(), 'ticket' => (int)$ticket->getID(),
+            'action_url' => Forms::url(), 'token' => Forms::token($ref), 'ticket' => $ref->id, 'itemtype' => $ref->type,
         ]);
         return true;
     }

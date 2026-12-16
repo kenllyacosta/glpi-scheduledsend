@@ -5,6 +5,9 @@
 namespace GlpiPlugin\Scheduledsend;
 
 use Session;
+use CommonITILObject;
+use Change;
+use ChangeValidation;
 use Ticket;
 use ITILFollowup;
 use ITILSolution;
@@ -42,14 +45,25 @@ final class Access
             && !Session::isCron() && !Session::isInventory() && !Session::isRightChecksDisabled()
             && Session::getCurrentInterface() === 'central' && (self::rights(self::profile()) & $right) === $right;
     }
+    /** Original Ticket API for existing callers and older QA tooling. */
     public static function ticket(int $id, int $right): Ticket
     {
-        $ticket = new Ticket();
+        $item = self::item(ItemRef::of(Ticket::class, $id), $right);
+        if (!$item instanceof Ticket) {
+            throw new RuntimeException('Invalid ticket reference.');
+        }
+        return $item;
+    }
+
+    public static function item(ItemRef $ref, int $right): CommonITILObject
+    {
+        $ticket = $ref->type === Ticket::class ? new Ticket() : new Change();
+        $id = $ref->id;
         if (
             !self::allowed($right) || $id < 1 || !$ticket->getFromDB($id) || (int)$ticket->fields['is_deleted'] !== 0
             || !Session::haveAccessToEntity((int)$ticket->fields['entities_id']) || !$ticket->can($id, READ)
         ) {
-            throw new RuntimeException('Access denied or ticket unavailable.');
+            throw new RuntimeException('Access denied or ITIL item unavailable.');
         }
         return $ticket;
     }
@@ -60,20 +74,22 @@ final class Access
     }
 
     /** Native class for each supported scheduled publication. Never derive an arbitrary class from input. */
-    public static function nativeClass(string $kind): string
+    public static function nativeClass(string $kind, string $type = Ticket::class): string
     {
-        return match ($kind) {
-            'followup' => ITILFollowup::class,
-            'task' => TicketTask::class,
-            'solution' => ITILSolution::class,
-            'approval' => TicketValidation::class,
-            default => throw new RuntimeException('Invalid content type.'),
-        };
+        return ItemRef::of($type, 1)->nativeClass($kind);
     }
 
     /** Validate current permissions and build the exact native input, never accepting client-supplied native fields. */
-    public static function publication(Ticket $ticket, array $row): array
+    public static function publication(CommonITILObject $ticket, array $row): array
     {
+        $ref = ItemRef::fromItem($ticket);
+        if (
+            array_key_exists('itemtype', $row) || array_key_exists('tickets_id', $row) || array_key_exists('changes_id', $row)
+        ) {
+            if (ItemRef::fromRow($row)->storage() !== $ref->storage()) {
+                throw new RuntimeException('Publication parent mismatch.');
+            }
+        }
         $options = Policy::scheduleOptions($row);
         $kind = $options['kind'];
         $private = $options['is_private'] === 1;
@@ -83,11 +99,11 @@ final class Access
             || in_array((int)$ticket->fields['status'], array_merge($ticket->getClosedStatusArray(), $ticket->getSolvedStatusArray()), true)
             || ($private && !self::privateAllowed($kind))
         ) {
-            throw new RuntimeException('Ticket not eligible.');
+            throw new RuntimeException('ITIL item not eligible.');
         }
         // Native solution publication can also solve and send a solution to duplicate-linked tickets.
         // Do not support that additional scope from a scheduled message.
-        if ($kind === 'solution') {
+        if ($kind === 'solution' && $ticket instanceof Ticket) {
             foreach (Ticket_Ticket::getLinkedTo(Ticket::class, $ticket->getID()) as $link) {
                 if ((int)$link['link'] === Ticket_Ticket::DUPLICATE_WITH) {
                     throw new RuntimeException('Duplicate-linked tickets are not eligible for a scheduled solution.');
@@ -96,20 +112,20 @@ final class Access
         }
         $input = match ($kind) {
             'followup' => [
-                'itemtype' => Ticket::class, 'items_id' => $ticket->getID(),
+                'itemtype' => $ref->type, 'items_id' => $ref->id,
                 'is_private' => (int)$private, 'users_id' => self::user(),
             ],
             'task' => [
-                'tickets_id' => $ticket->getID(), 'is_private' => (int)$private,
+                $ref->foreignKey() => $ref->id, 'is_private' => (int)$private,
                 'users_id' => self::user(), 'actiontime' => $options['task_duration'], 'state' => Planning::TODO,
             ],
             'approval' => self::approvalInput($ticket, $options['approval_approver_id']),
             'solution' => [
-                'itemtype' => Ticket::class, 'items_id' => $ticket->getID(), 'users_id' => self::user(),
+                'itemtype' => $ref->type, 'items_id' => $ref->id, 'users_id' => self::user(),
                 '_disable_auto_assign' => true,
             ],
         };
-        $class = self::nativeClass($kind);
+        $class = $ref->nativeClass($kind);
         $check = $input;
         if (!(new $class())->can(-1, CREATE, $check)) {
             throw new RuntimeException('Publication permission denied.');
@@ -118,8 +134,13 @@ final class Access
     }
 
     /** TicketValidation::canCreateItem() has an inherited fallback; require the exact ticket-type right. */
-    public static function canRequestApproval(Ticket $ticket): bool
+    public static function canRequestApproval(CommonITILObject $ticket): bool
     {
+        $ref = ItemRef::fromItem($ticket);
+        if ($ref->type === Change::class) {
+            // CommonITILValidation::getCreateRights() is CREATE for ChangeValidation.
+            return Session::haveRight(ChangeValidation::$rightname, CREATE);
+        }
         $right = match ((int)$ticket->fields['type']) {
             Ticket::INCIDENT_TYPE => TicketValidation::CREATEINCIDENT,
             Ticket::DEMAND_TYPE => TicketValidation::CREATEREQUEST,
@@ -129,8 +150,12 @@ final class Access
     }
 
     /** The same right used by GLPI's native ticket approval recipient dropdown. */
-    public static function approvalRecipientRight(Ticket $ticket): string
+    public static function approvalRecipientRight(CommonITILObject $ticket): string
     {
+        $ref = ItemRef::fromItem($ticket);
+        if ($ref->type === Change::class) {
+            return 'validate';
+        }
         return match ((int)$ticket->fields['type']) {
             Ticket::INCIDENT_TYPE => 'validate_incident',
             Ticket::DEMAND_TYPE => 'validate_request',
@@ -142,11 +167,12 @@ final class Access
      * User::isValidUserForEntity checks active dates, deletion, system user and entity access.
      * Require a matching VALIDATE grant scoped to that same entity, not a right in another entity.
      */
-    public static function approvalRecipientAllowed(Ticket $ticket, int $approver): bool
+    public static function approvalRecipientAllowed(CommonITILObject $ticket, int $approver): bool
     {
         global $DB;
+        $ref = ItemRef::fromItem($ticket);
         $entity = (int)$ticket->fields['entities_id'];
-        $right = match ((int)$ticket->fields['type']) {
+        $right = $ref->type === Change::class ? ChangeValidation::VALIDATE : match ((int)$ticket->fields['type']) {
             Ticket::INCIDENT_TYPE => TicketValidation::VALIDATEINCIDENT,
             Ticket::DEMAND_TYPE => TicketValidation::VALIDATEREQUEST,
             default => 0,
@@ -173,24 +199,25 @@ final class Access
             ],
             'WHERE' => [
                 'glpi_profiles_users.users_id' => $approver,
-                'glpi_profilerights.name' => TicketValidation::$rightname,
+                'glpi_profilerights.name' => $ref->type === Change::class ? ChangeValidation::$rightname : TicketValidation::$rightname,
                 'glpi_profilerights.rights' => ['&', $right],
             ] + $scope,
             'LIMIT' => 1,
         ])) > 0;
     }
 
-    private static function approvalInput(Ticket $ticket, int $approver): array
+    private static function approvalInput(CommonITILObject $ticket, int $approver): array
     {
         global $DB;
+        $ref = ItemRef::fromItem($ticket);
         if (!self::canRequestApproval($ticket) || !self::approvalRecipientAllowed($ticket, $approver)) {
             throw new RuntimeException('Approval permission or recipient unavailable.');
         }
         $waiting = $DB->request([
-            'FROM' => TicketValidation::getTable(),
+            'FROM' => $ref->type === Change::class ? ChangeValidation::getTable() : TicketValidation::getTable(),
             'SELECT' => ['id'],
             'WHERE' => [
-                'tickets_id' => $ticket->getID(), 'itemtype_target' => User::class,
+                $ref->foreignKey() => $ref->id, 'itemtype_target' => User::class,
                 'items_id_target' => $approver, 'status' => TicketValidation::WAITING,
             ],
             'LIMIT' => 1,
@@ -204,7 +231,7 @@ final class Access
             throw new RuntimeException('Default approval step unavailable.');
         }
         return [
-            'tickets_id' => $ticket->getID(), 'itemtype_target' => User::class,
+            $ref->foreignKey() => $ref->id, 'itemtype_target' => User::class,
             'items_id_target' => $approver, '_validationsteps_id' => $step,
             'users_id' => self::user(),
         ];
@@ -220,8 +247,19 @@ final class Access
     }
 
     /** Row visibility is additive to current ticket read and ownership/privileged queue access checks. */
-    public static function canReadRow(array $row, ?Ticket $ticket = null): bool
+    public static function canReadRow(array $row, ?CommonITILObject $ticket = null): bool
     {
+        try {
+            $ref = ItemRef::fromRow($row);
+            if (
+                $ticket !== null && (ItemRef::fromItem($ticket)->storage() !== $ref->storage()
+                || (int)$ticket->fields['entities_id'] !== (int)($row['entities_id'] ?? -1))
+            ) {
+                return false;
+            }
+        } catch (RuntimeException) {
+            return false;
+        }
         $kind = $row['kind'] ?? 'followup';
         if (!in_array($kind, ['followup', 'task', 'solution', 'approval'], true)) {
             return false;
@@ -233,10 +271,9 @@ final class Access
         // Use current ticket, entity and the exact creation right even for owner/report/recovery metadata.
         if ($kind === 'approval') {
             return $ticket !== null
-                && (int)$ticket->getID() === (int)($row['tickets_id'] ?? 0)
-                && (int)$ticket->fields['entities_id'] === (int)($row['entities_id'] ?? -1)
                 && Session::haveAccessToEntity((int)$ticket->fields['entities_id'])
-                && self::canRequestApproval($ticket) && TicketValidation::canView();
+                && self::canRequestApproval($ticket)
+                && ($ref->type === Change::class ? ChangeValidation::canView() : TicketValidation::canView());
         }
         if ((int)$row['users_id'] === self::user()) {
             return true;

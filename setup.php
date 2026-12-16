@@ -8,15 +8,15 @@ use GlpiPlugin\Scheduledsend\RecoveryTab;
 use GlpiPlugin\Scheduledsend\EntityTab;
 use GlpiPlugin\Scheduledsend\ReportMenu;
 
-const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.0-rc.1';
+const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.0-rc.2';
 function plugin_init_scheduledsend(): void
 {
     global $PLUGIN_HOOKS;
     $PLUGIN_HOOKS['csrf_compliant']['scheduledsend'] = true;
     if (Plugin::isPluginActive('scheduledsend')) {
-        Plugin::registerClass(TicketTab::class, ['addtabon' => [Ticket::class]]);
+        Plugin::registerClass(TicketTab::class, ['addtabon' => [Ticket::class, Change::class]]);
         Plugin::registerClass(ProfileTab::class, ['addtabon' => [Profile::class]]);
-        Plugin::registerClass(RecoveryTab::class, ['addtabon' => [Ticket::class]]);
+        Plugin::registerClass(RecoveryTab::class, ['addtabon' => [Ticket::class, Change::class]]);
         Plugin::registerClass(EntityTab::class, ['addtabon' => [Entity::class]]);
         $PLUGIN_HOOKS[\Glpi\Plugin\Hooks::MENU_TOADD]['scheduledsend'] = ['plugins' => ReportMenu::class];
     }

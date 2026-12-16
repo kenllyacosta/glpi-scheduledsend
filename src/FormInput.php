@@ -5,7 +5,7 @@
 namespace GlpiPlugin\Scheduledsend;
 
 use InvalidArgumentException;
-use Ticket;
+use CommonITILObject;
 
 /** Collect field-specific validation outcomes without persisting unsafe POST data. */
 final class FormInput
@@ -100,7 +100,7 @@ final class FormInput
         }
     }
 
-    public function checkDate(Ticket $ticket, array $settings): void
+    public function checkDate(CommonITILObject $ticket, array $settings): void
     {
         if (array_intersect_key($this->errors, array_flip(['zone','preset','due']))) {
             return;
