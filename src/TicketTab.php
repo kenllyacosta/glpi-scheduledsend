@@ -124,7 +124,7 @@ final class TicketTab extends CommonDBTM
             'token' => Forms::token(),
             'create_nonce' => $canCreate ? Drafts::nonce($scope) : '',
             'ticket' => $ticketId, 'zones' => Forms::zoneChoices(),
-            'entity' => $entity, 'mention_options' => Mentions::options($ticket),
+            'mention_options' => Mentions::options($ticket),
             'can_create' => $canCreate, 'enabled' => $settings['enabled'],
             'can_request_approval' => $canRequestApproval,
             'approval_right' => $canRequestApproval ? Access::approvalRecipientRight($ticket) : '',
