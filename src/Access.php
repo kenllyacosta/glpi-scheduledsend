@@ -186,7 +186,7 @@ final class Access
         if (!self::canRequestApproval($ticket) || !self::approvalRecipientAllowed($ticket, $approver)) {
             throw new RuntimeException('Approval permission or recipient unavailable.');
         }
-        if (count($DB->request([
+        $waiting = $DB->request([
             'FROM' => TicketValidation::getTable(),
             'SELECT' => ['id'],
             'WHERE' => [
@@ -194,7 +194,8 @@ final class Access
                 'items_id_target' => $approver, 'status' => TicketValidation::WAITING,
             ],
             'LIMIT' => 1,
-        ]))) {
+        ]);
+        if (count($waiting) !== 0) {
             throw new RuntimeException('An approval request for this user is already waiting.');
         }
         // Use the currently configured native default step; never accept template/step or status from POST.

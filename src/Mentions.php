@@ -179,19 +179,21 @@ final class Mentions
             return false;
         }
         $profiles = [];
-        foreach ($DB->request([
+        $grants = $DB->request([
             'SELECT' => ['glpi_profiles_users.profiles_id'],
             'FROM' => 'glpi_profiles_users',
             'WHERE' => ['glpi_profiles_users.users_id' => $id] + $scope,
-        ]) as $grant) {
+        ]);
+        foreach ($grants as $grant) {
             $profiles[(int)$grant['profiles_id']] = true;
         }
         foreach (array_keys($profiles) as $profile) {
             $rights = [];
-            foreach ($DB->request([
+            $profileRights = $DB->request([
                 'SELECT' => ['name', 'rights'], 'FROM' => 'glpi_profilerights',
                 'WHERE' => ['profiles_id' => $profile, 'name' => [Ticket::$rightname, ITILFollowup::$rightname, TicketTask::$rightname]],
-            ]) as $right) {
+            ]);
+            foreach ($profileRights as $right) {
                 $rights[$right['name']] = (int)$right['rights'];
             }
             if (self::canSeePublic($rights, $roles, $kind)) {
