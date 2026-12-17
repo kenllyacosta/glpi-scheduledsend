@@ -12,7 +12,16 @@ assert descriptor.read_bytes() == (catalog_dir / "scheduledsend.xml.template").r
 root = ET.parse(descriptor).getroot()
 setup = (root_dir / "setup.php").read_text()
 canonical = re.search(r"^const PLUGIN_SCHEDULEDSEND_VERSION = '([^']+)';$", setup, re.M).group(1)
-assert root.findtext("versions/version/num") == canonical
+# A candidate must never advertise an unpublished archive in the stable catalog.
+def version_tuple(value):
+    assert re.fullmatch(r"\d+\.\d+\.\d+", value)
+    return tuple(map(int, value.split(".")))
+
+latest = root.findtext("versions/version/num")
+if "-" in canonical:
+    assert version_tuple(latest) < version_tuple(canonical.split("-", 1)[0])
+else:
+    assert latest == canonical
 assert root.tag == "root"
 assert root.findtext("name") == "ScheduledSend"
 assert root.findtext("key") == "scheduledsend"
@@ -31,8 +40,21 @@ for version in root.findall("versions/version"):
         f"v{number}/scheduledsend-{number}.tar.gz"
     )
     assert version.findtext("download_url") == expected_url
-png = (catalog_dir / "scheduledsend.png").read_bytes()
-assert png[:8] == b"\x89PNG\r\n\x1a\n"
-assert png[12:16] == b"IHDR"
-assert struct.unpack(">II", png[16:24]) == (40, 40)
-print("PASS catalog draft structure, exact GLPI constraint, stable asset URL format, 40x40 logo")
+def verify_png(path, size):
+    assert not path.is_symlink()
+    png = path.read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert png[12:16] == b"IHDR"
+    assert struct.unpack(">II", png[16:24]) == (size, size)
+    assert png[24:26] == bytes([8, 6]), "Use 8-bit RGBA"
+    print(f"PASS {path.name}: {size}x{size} RGBA PNG")
+
+
+verify_png(catalog_dir / "scheduledsend.png", 40)
+verify_png(catalog_dir / "scheduledsend-64.png", 64)
+verify_png(root_dir / "logo.png", 128)
+verify_png(catalog_dir / "scheduledsend-256.png", 256)
+svg = ET.parse(catalog_dir / "scheduledsend.svg").getroot()
+assert svg.tag == "{http://www.w3.org/2000/svg}svg"
+assert svg.attrib["viewBox"] == "0 0 128 128"
+print("PASS catalog draft structure, exact GLPI constraint, stable asset URL format, branding assets")

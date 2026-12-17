@@ -63,6 +63,8 @@ WORKDIR=$(mktemp -d)
 )
 ```
 
+For versions that include the new root `logo.png`, include it in the explicit `git archive` list above. The immutable v1.1.0 tag does not contain this root file. See [plugin branding](BRANDING.md).
+
 Do not copy a full Git checkout (including .git or developer tools) into the GLPI plugin directory. The two routes above both produce a verified runtime in `$WORKDIR/scheduledsend`.
 
 ## 4. Fresh install and activation
