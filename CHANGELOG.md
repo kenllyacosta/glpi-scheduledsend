@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0
+
+- Native Ticket and Change scheduling: follow-ups, tasks, public solutions and individual approval requests.
+- Native public rich-text @mentions with current actor and permission checks.
+- Plugin-directory repository URL and configuration link to the active entity, subject to native authorization.
+- Additive migration, preserved settings and historical data, entity isolation and recovery; RC2 native QA and operator clone acceptance documented.
+- Publish verified stable runtime archives through GitHub Actions. Marketplace review remains separate.
+
+## 1.1.0-rc.2 — candidate (lab only)
+
+- Integrate ScheduledSend into Support → Changes (native GLPI Change).
+- Use distinct native ChangeTask and ChangeValidation and polymorphic follow-ups and solutions.
+- Add typed parent identity and additive changes_id column; existing ticket data and audit history retain their original IDs and fields.
+- Scope edit/cancel, recovery, mentions, reports and audit to the exact parent type and entity.
+- Keep the stable release gate unchanged; full native Change and Ticket regression is still required.
+
+## 1.1.0-rc.1 — candidate (lab only)
+- Native rich-text @mentions and scheduled individual approval requests, with revalidation at publication.
+- Preserve existing solution scheduling, migration and entity/profile configuration.
+- Complete Marketplace preparation checklist and catalog draft.
+- Requires native laboratory acceptance; this is not a stable release.
+
 ## 1.0.0
 - Fresh installation: grant all ScheduledSend rights to native GLPI Super-Admin profiles with native configuration update permission, and register the automatic action as Scheduled/CLI (60 s, batch 20). All other profiles remain denied by default.
 - Preserve existing rights and cron settings on upgrades/reinstall, including intentionally disabled tasks; no OS cron modifications.

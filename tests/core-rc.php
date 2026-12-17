@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require_once __DIR__.'/../src/Policy.php';
+require_once __DIR__.'/../src/ItemRef.php';
 require_once __DIR__.'/../src/Repository.php';
 require_once __DIR__.'/../src/Access.php';
 
@@ -38,6 +39,7 @@ $defaults = Policy::scheduleOptions([]);
 rcCheck($defaults, [
     'kind' => 'followup', 'is_private' => 1, 'task_duration' => 0,
     'change_policy' => 'suspend', 'max_retries' => 0, 'retry_delay' => 60,
+    'approval_approver_id' => 0,
 ], 'conservative legacy defaults');
 rcCheck(Policy::scheduleOptions([
     'kind' => 'task', 'is_private' => '1', 'task_duration' => '3600',
@@ -45,9 +47,19 @@ rcCheck(Policy::scheduleOptions([
 ]), [
     'kind' => 'task', 'is_private' => 1, 'task_duration' => 3600,
     'change_policy' => 'publish', 'max_retries' => 2, 'retry_delay' => 300,
+    'approval_approver_id' => 0,
 ], 'task schedule options');
 rcCheck(Policy::scheduleOptions(['kind' => 'solution', 'is_private' => 0])['kind'], 'solution', 'public solution');
+rcCheck(Policy::scheduleOptions(['kind' => 'approval', 'is_private' => 0, 'approval_approver_id' => '42'])['approval_approver_id'], 42, 'approval with one user');
 foreach ([
+    ['kind' => 'approval', 'is_private' => 0],
+    ['kind' => 'approval', 'is_private' => 1, 'approval_approver_id' => 42],
+    ['kind' => 'approval', 'is_private' => 0, 'change_policy' => 'publish', 'approval_approver_id' => 42],
+    ['kind' => 'approval', 'is_private' => 0, 'approval_approver_id' => [42]],
+    ['kind' => 'approval', 'is_private' => 0, 'approval_approver_id' => '4294967296'],
+    ['kind' => 'approval', 'is_private' => 0, 'approval_approver_id' => '-2'],
+    ['kind' => 'approval', 'is_private' => 0, 'approval_approver_id' => '1e2'],
+    ['kind' => 'task', 'approval_approver_id' => 42],
     ['kind' => 'Unknown'],
     ['kind' => ['followup']],
     ['is_private' => 2],
@@ -104,6 +116,10 @@ rcCheck(Repository::nativeBaseline(['kind'=>'solution','last_native_id'=>2,'last
 rcCheck(Access::nativeClass('followup'), 'ITILFollowup', 'followup native class');
 rcCheck(Access::nativeClass('task'), 'TicketTask', 'task native class');
 rcCheck(Access::nativeClass('solution'), 'ITILSolution', 'solution native class');
+rcCheck(Access::nativeClass('approval'), 'TicketValidation', 'approval native class');
+rcCheck(Access::nativeClass('task','Change'), 'ChangeTask', 'Change task native class');
+rcCheck(Access::nativeClass('approval','Change'), 'ChangeValidation', 'Change approval native class');
+rcCheck(Repository::nativeBaseline(['kind'=>'approval','last_native_id'=>29,'last_followup_id'=>99]), 29, 'approval baseline independent');
 try {
     Access::nativeClass('User');
     throw new LogicException('Expected invalid native class rejection');
@@ -112,7 +128,7 @@ try {
 }
 
 $ddl = implode("\n", Repository::migrations());
-foreach (['kind','native_id','last_native_id','reviewed_native_id','task_duration','change_policy','max_retries','retry_delay','next_attempt_utc','attachments','attachments_summary'] as $column) {
+foreach (['itemtype','changes_id','kind','approval_approver_id','native_id','last_native_id','reviewed_native_id','task_duration','change_policy','max_retries','retry_delay','next_attempt_utc','attachments','attachments_summary'] as $column) {
     rcCheck(str_contains($ddl, 'ADD COLUMN IF NOT EXISTS `'.$column.'`'), true, 'additive migration '.$column);
 }
 rcCheck(preg_match('/\b(DROP|DELETE|TRUNCATE)\b/i', $ddl), 0, 'RC schema migration non-destructive');

@@ -31,6 +31,9 @@ final class Content
         // Reject uploaded or embedded files before the core sanitizer can remove them silently.
         $filtered = self::allowlist($value);
         $safe = self::allowlist(RichText::getSafeHtml($filtered));
+        if (self::mentions($filtered) !== self::mentions($safe)) {
+            throw new InvalidArgumentException('Rich-text mention was altered by the native sanitizer.');
+        }
         $visible = html_entity_decode(strip_tags($safe), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         if (preg_match('/[\p{L}\p{N}\p{P}\p{S}]/u', $visible) !== 1 || strlen($safe) > Policy::MAX_BYTES) {
             throw new InvalidArgumentException('Empty or oversized rich text.');
@@ -98,6 +101,12 @@ final class Content
         if (in_array($tag, self::REJECT, true)) {
             throw new InvalidArgumentException('Embedded resources and active content are not supported.');
         }
+        if ($node->hasAttribute('data-user-mention') || $node->hasAttribute('data-user-id')) {
+            // Native UserMention markup is the only data attribute we preserve. No
+            // arbitrary DOM adornments, nested elements, labels or IDs are trusted.
+            [$id, $label] = self::readMention($node);
+            return self::mentionHtml($id, $label);
+        }
         $inside = '';
         foreach ($node->childNodes as $child) {
             $inside .= self::node($child, $depth + 1);
@@ -163,6 +172,84 @@ final class Content
             }
         }
         return in_array($tag, self::VOID, true) ? '<' . $tag . '>' : '<' . $tag . $attrs . '>' . $inside . '</' . $tag . '>';
+    }
+
+    /** @return array{int, string} Canonical GLPI 12.0.3 mention span. */
+    private static function readMention(DOMElement $node): array
+    {
+        $id = $node->getAttribute('data-user-id');
+        if (
+            strtolower($node->tagName) !== 'span'
+            || $node->getAttribute('data-user-mention') !== 'true'
+            || !preg_match('/^[1-9][0-9]{0,9}$/D', $id)
+            || (float)$id > 2147483647
+            || ($node->hasAttribute('contenteditable') && $node->getAttribute('contenteditable') !== 'false')
+        ) {
+            throw new InvalidArgumentException('Invalid native mention.');
+        }
+        foreach ($node->childNodes as $child) {
+            if (!$child instanceof DOMText) {
+                throw new InvalidArgumentException('Invalid native mention label.');
+            }
+        }
+        $label = $node->textContent;
+        self::checkMentionLabel($label);
+        return [(int)$id, $label];
+    }
+
+    private static function checkMentionLabel(string $label): void
+    {
+        if (
+            !str_starts_with($label, '@') || strlen($label) > 512 || trim(substr($label, 1)) === ''
+            || preg_match('/[\p{Cc}\p{Cf}]/u', $label) !== 0
+        ) {
+            throw new InvalidArgumentException('Invalid native mention label.');
+        }
+    }
+
+    private static function mentionHtml(int $id, string $label): string
+    {
+        self::checkMentionLabel($label);
+        return '<span contenteditable="false" data-user-mention="true" data-user-id="' . $id . '">'
+            . self::escape($label) . '</span>';
+    }
+
+    /** @return array<int,string> Unique native mention IDs and labels in already sanitized HTML. */
+    public static function mentions(string $safe): array
+    {
+        $mentions = [];
+        preg_match_all('/<span contenteditable="false" data-user-mention="true" data-user-id="([1-9][0-9]{0,9})">([^<]*)<\/span>/', $safe, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $id = (int)$match[1];
+            if (isset($mentions[$id]) || count($mentions) >= 20) {
+                throw new InvalidArgumentException('Use each native mention once; at most 20 per message.');
+            }
+            $mentions[$id] = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        return $mentions;
+    }
+
+    /** Remove authorization-bearing spans from an already sanitized draft or expired preview. */
+    public static function withoutMentions(string $safe): string
+    {
+        // Label is already escaped by the sanitizer. Do not decode it into HTML.
+        return preg_replace('/<span contenteditable="false" data-user-mention="true" data-user-id="[1-9][0-9]{0,9}">([^<]*)<\/span>/', '$1', $safe) ?? '';
+    }
+
+    /** Replace editor labels with names obtained from authorized native GLPI User records. */
+    public static function withMentionLabels(string $safe, array $labels): string
+    {
+        $mentions = self::mentions($safe);
+        if (array_keys($mentions) !== array_keys($labels)) {
+            throw new InvalidArgumentException('Mention labels do not match the selected users.');
+        }
+        foreach ($mentions as $id => $label) {
+            if (!is_string($labels[$id])) {
+                throw new InvalidArgumentException('Invalid native mention label.');
+            }
+            $safe = str_replace(self::mentionHtml($id, $label), self::mentionHtml($id, '@' . $labels[$id]), $safe);
+        }
+        return self::sanitize($safe);
     }
 
     private static function escape(string $value): string

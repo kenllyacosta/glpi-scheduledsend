@@ -12,7 +12,7 @@ use Session;
 
 /**
  * Read-only reporting. Never select body/file payloads or use pre-ACL SQL aggregates.
- * Apply the same row-level ticket/entity/privacy checks to HTML, metrics, audit and export.
+ * Apply the same row-level parent/entity/privacy checks to HTML, metrics, audit and export.
  */
 final class Reports
 {
@@ -25,7 +25,7 @@ final class Reports
     public const SEND_COLUMNS = [
         'id', 'tickets_id', 'entities_id', 'users_id', 'kind', 'state',
         'is_private', 'created_utc', 'due_utc', 'updated_utc', 'published_utc', 'next_attempt_utc',
-        'attempts', 'followup_id', 'native_id', 'reason',
+        'attempts', 'followup_id', 'native_id', 'reason', 'itemtype', 'changes_id',
     ];
     public const EVENT_COLUMNS = ['id','messages_id','entities_id','users_id','event','at_utc'];
 
@@ -73,7 +73,7 @@ final class Reports
         $where = ReportFilter::criteria($filters, $entities, $owner, $all);
         $result = [];
         $cursor = null;
-        $ticketCache = [];
+        $parentCache = [];
         do {
             $batchWhere = $where;
             if ($cursor !== null) {
@@ -91,7 +91,7 @@ final class Reports
             ) {
                 ++$count;
                 $cursor = (int)$row['id'];
-                if (!$this->canRead($row, $owner, $all, $entities, $ticketCache)) {
+                if (!$this->canRead($row, $owner, $all, $entities, $parentCache)) {
                     continue;
                 }
                 // Limit only authorized rows; invisible rows never contribute to a metric,
@@ -110,8 +110,8 @@ final class Reports
         return $result;
     }
 
-    /** @param array<string, bool> $ticketCache */
-    private function canRead(array $row, int $owner, bool $all, array $entities, array &$ticketCache): bool
+    /** @param array<string, \CommonITILObject|null> $parentCache */
+    private function canRead(array $row, int $owner, bool $all, array $entities, array &$parentCache): bool
     {
         $entity = (int)$row['entities_id'];
         if (
@@ -119,25 +119,30 @@ final class Reports
             || (!$all && (int)$row['users_id'] !== $owner)
             || !in_array($row['kind'], ReportFilter::KINDS, true)
             || !in_array($row['state'], ReportFilter::STATES, true)
+            || ($row['kind'] === 'approval' && (bool)$row['is_private'])
         ) {
             return false;
         }
         try {
-            if (!Access::canReadRow($row)) {
-                return false;
-            }
-            $key = $entity . ':' . (int)$row['tickets_id'];
-            if (!array_key_exists($key, $ticketCache)) {
+            // Validate the persisted discriminated identity first: a Ticket and
+            // a Change can have the same numerical ID, but are different ACLs.
+            $ref = ItemRef::fromRow($row);
+            $key = $entity . ':' . $ref->type . ':' . $ref->id;
+            if (!array_key_exists($key, $parentCache)) {
                 // Bound memoization for large reports.
-                if (count($ticketCache) >= 2048) {
-                    $ticketCache = [];
+                if (count($parentCache) >= 2048) {
+                    $parentCache = [];
                 }
-                $ticket = Access::ticket((int)$row['tickets_id'], READ);
-                $ticketCache[$key] = (int)$ticket->fields['entities_id'] === $entity;
+                $parent = Access::item($ref, READ);
+                $parentCache[$key] = (int)$parent->fields['entities_id'] === $entity ? $parent : null;
             }
-            return $ticketCache[$key];
+            $parent = $parentCache[$key];
+            // Parent visibility may be cached, never a row-dependent privacy
+            // or approval decision. Every row checks native rights against its
+            // exact parent; unknown types and moved parents fail closed.
+            return $parent !== null && Access::canReadRow($row, $parent);
         } catch (\Throwable) {
-            // Failure to load native ticket/rights must never reveal the row.
+            // Failure to load native parent/rights must never reveal the row.
             return false;
         }
     }
@@ -162,6 +167,8 @@ final class Reports
             // Older published follow-ups have only the legacy followup_id.
             'native_id' => (int)($row['native_id'] ?: $row['followup_id']) ?: null,
             'reason' => (string)$row['reason'],
+            'itemtype' => ItemRef::fromRow($row)->type,
+            'changes_id' => (int)($row['changes_id'] ?? 0),
         ];
     }
 
@@ -218,6 +225,8 @@ final class Reports
                         'users_id' => (int)$row['users_id'],
                         'event' => (string)$row['event'],
                         'at_utc' => (string)$row['at_utc'],
+                        'itemtype' => $message['itemtype'],
+                        'changes_id' => $message['changes_id'],
                     ];
                 }
             } while ($count === self::BATCH);
@@ -321,10 +330,10 @@ final class Reports
     public static function csv(array $rows, bool $audit): string
     {
         $columns = $audit ? [
-            'id', 'messages_id', 'tickets_id', 'entities_id', 'users_id', 'event', 'at_utc',
+            'id', 'messages_id', 'tickets_id', 'entities_id', 'users_id', 'event', 'at_utc', 'itemtype', 'changes_id',
         ] : [
             'id', 'tickets_id', 'entities_id', 'users_id', 'kind', 'state', 'is_private', 'created_utc',
-            'due_utc', 'updated_utc', 'published_utc', 'next_attempt_utc', 'attempts', 'native_id', 'reason',
+            'due_utc', 'updated_utc', 'published_utc', 'next_attempt_utc', 'attempts', 'native_id', 'reason', 'itemtype', 'changes_id',
         ];
         $stream = fopen('php://temp', 'w+b');
         if (!$stream) {

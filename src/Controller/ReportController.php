@@ -58,6 +58,7 @@ final class ReportController extends AbstractController
                 'followup' => $labels['Follow-up'],
                 'task' => $labels['Task'],
                 'solution' => $labels['Solution'],
+                'approval' => $labels['Approval request'],
             ];
             $stateLabels = array_combine(ReportFilter::STATES, array_map(static fn($state) => $state === 'retry_wait' ? $labels['Waiting for retry'] : I18n::state($state), ReportFilter::STATES));
             if (!$audit) {
@@ -81,7 +82,10 @@ final class ReportController extends AbstractController
                 'kinds' => $kindLabels,
                 'filters' => $filters,
                 'url' => $url,
-                'ticket_url' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
+                'item_urls' => [
+                    'Ticket' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
+                    'Change' => $CFG_GLPI['root_doc'] . '/front/change.form.php?id=',
+                ],
                 'links' => $links,
                 'allow_all' => $viewAll,
                 'allow_audit' => $auditAllowed,

@@ -14,9 +14,9 @@ final class Drafts
     private const NONCES = 'scheduledsend_form_nonces';
     private const TTL = 900;
 
-    public static function scope(int $ticket, int $entity, int $user, int $profile): array
+    public static function scope(int $ticket, int $entity, int $user, int $profile, string $type = 'Ticket'): array
     {
-        return ['ticket' => $ticket, 'entity' => $entity, 'user' => $user, 'profile' => $profile];
+        return ['itemtype' => $type, 'ticket' => $ticket, 'entity' => $entity, 'user' => $user, 'profile' => $profile];
     }
 
     public static function store(array $scope, string $action, ?array $row, array $values, array $errors): void
@@ -37,7 +37,7 @@ final class Drafts
     public static function pull(array $scope): ?array
     {
         $draft = $_SESSION[self::KEY] ?? null;
-        // A switch of user/profile/entity (or ticket) must never leak the old draft.
+        // A switch of user/profile/entity (or item type/ID) must never leak the old draft.
         unset($_SESSION[self::KEY]);
         if (
             !is_array($draft) || ($draft['scope'] ?? null) !== $scope

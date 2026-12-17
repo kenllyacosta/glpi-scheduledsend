@@ -8,3 +8,8 @@
 - CronHealth: metadatos de tarea nativa, alerta orientativa de falta de ejecución.
 
 Estados: pending→processing/cancelled/pending; processing→published/failed/suspended/reconciled; failed→reconciled; suspended→cancelled; reconciled/published/cancelled terminales.
+
+## Identidad del objeto (RC2)
+- `ItemRef` representa exclusivamente Ticket o Change. El identificador de ticket histórico permanece en `tickets_id`; los nuevos cambios tienen `itemtype=Change, tickets_id=0, changes_id>0`. El identificador y tipo forman una identidad inseparable. Las filas preexistentes reciben valores aditivos `itemtype=Ticket, changes_id=0`; no se reescribe el historial.
+- El Worker usa el bloqueo de fila del objeto padre correcto y verifica la relación de cada tipo nativo. ChangeTask/ChangeValidation usan `changes_id`; ITILFollowup/ITILSolution usan `itemtype + items_id`. La misma identidad gobierna formularios, permisos, listados, auditoría y reconciliación.
+- No intercambiar IDs numéricos entre tipos. No realizar downgrade de código mientras existan filas Change capaces de ser reclamadas por la versión anterior.

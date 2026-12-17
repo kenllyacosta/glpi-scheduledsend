@@ -31,7 +31,8 @@ jobs:
       - name: Shell syntax
         run: |
           for f in tools/*.sh; do bash -n "$f"; done
-          python3 -m py_compile tools/validate-package.py
+          python3 -m py_compile tools/validate-package.py tools/check-catalog.py
+          python3 tools/check-catalog.py
   quality:
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +56,10 @@ jobs:
           test -f "$RUNNER_TEMP/glpi/vendor/autoload.php"
           printf 'parameters:\n    scanDirectories:\n        - %s/glpi/src\n    bootstrapFiles:\n        - %s/tools/phpstan-glpi-bootstrap.php\n' "$RUNNER_TEMP" "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/scheduledsend-phpstan.neon"
           vendor/bin/phpstan analyse --level=1 --configuration="$RUNNER_TEMP/scheduledsend-phpstan.neon" src setup.php hook.php --no-progress --memory-limit=1G
+      - name: Native GLPI contract checks (no database writes)
+        env:
+          GLPI_ANALYSIS_ROOT: ${{ runner.temp }}/glpi
+        run: php tests/native-contract-1.1.php
       - name: PHP CodeSniffer (release gate)
         run: composer style
   package:
@@ -84,13 +89,13 @@ jobs:
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       github.repository == 'kenllyacosta/glpi-scheduledsend' &&
-      needs.package.outputs.version == '1.0.0'
+      needs.package.outputs.version == '1.1.0'
     needs: [checks, quality, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: publish-scheduledsend-v1.0.0
+      group: publish-scheduledsend-v1.1.0
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -103,15 +108,15 @@ jobs:
       - name: Revalidate approved commit and downloaded artifact
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python3 tools/validate-package.py "$RUNNER_TEMP/scheduledsend-package" --expected-version 1.0.0
-      - name: Publish exact v1.0.0 stable release without overwriting any tag or asset
+          python3 tools/validate-package.py "$RUNNER_TEMP/scheduledsend-package" --expected-version 1.1.0
+      - name: Publish exact v1.1.0 stable release without overwriting any tag or asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
           shopt -s inherit_errexit
-          TAG=v1.0.0
-          NAME=scheduledsend-1.0.0
+          TAG=v1.1.0
+          NAME=scheduledsend-1.1.0
           ASSETS="$RUNNER_TEMP/scheduledsend-package"
           REPO="$GITHUB_REPOSITORY"
           test "$GITHUB_EVENT_NAME" = push
@@ -152,7 +157,7 @@ jobs:
             ' <<< "$meta" >/dev/null
             downloaded=$(mktemp -d)
             gh release download "$TAG" --repo "$REPO" --pattern "$NAME.*" --dir "$downloaded"
-            python3 tools/validate-package.py "$downloaded" --expected-version 1.0.0
+            python3 tools/validate-package.py "$downloaded" --expected-version 1.1.0
             for file in "$NAME.zip" "$NAME.tar.gz" "$NAME.sha256"; do
               cmp "$ASSETS/$file" "$downloaded/$file"
             done
@@ -182,6 +187,6 @@ jobs:
           fi
           test "$(tag_commit)" = "$GITHUB_SHA"
           gh release create "$TAG" --repo "$REPO" --verify-tag --target "$GITHUB_SHA" \
-            --title "ScheduledSend v1.0.0" --notes-file RELEASE-NOTES.md --latest \
+            --title "ScheduledSend v1.1.0" --notes-file RELEASE-NOTES.md --latest \
             "$ASSETS/$NAME.zip" "$ASSETS/$NAME.tar.gz" "$ASSETS/$NAME.sha256"
           verify_existing_release

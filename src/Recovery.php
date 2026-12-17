@@ -7,7 +7,7 @@ namespace GlpiPlugin\Scheduledsend;
 use CronTask;
 use Glpi\Application\View\TemplateRenderer;
 use RuntimeException;
-use Ticket;
+use CommonITILObject;
 
 /** An operator records a review, never a claim of exactly-once delivery or an automatic retry. */
 final class Recovery
@@ -17,15 +17,15 @@ final class Recovery
         return Access::admin() && Access::allowed(READ | Access::RECOVER);
     }
 
-    public static function ticket(int $id): Ticket
+    public static function ticket(int $id, string $type = 'Ticket'): CommonITILObject
     {
         if (!self::allowed()) {
             throw new RuntimeException('Forbidden');
         }
-        return Access::ticket($id, READ | Access::RECOVER);
+        return Access::item(ItemRef::of($type, $id), READ | Access::RECOVER);
     }
 
-    /** Metadata only, restricted by active entity and native ticket visibility. */
+    /** Metadata only, restricted by active entity and native parent visibility. */
     public static function renderOverview(): void
     {
         if (!self::allowed()) {
@@ -39,16 +39,18 @@ final class Recovery
         $rows = [];
         foreach ((new Repository())->interruptedOverview($entities) as $row) {
             try {
-                $ticket = self::ticket((int)$row['tickets_id']);
+                $ref = ItemRef::fromRow($row);
+                $ticket = self::ticket($ref->id, $ref->type);
             } catch (\Throwable) {
                 continue;
             }
-            if ((int)$ticket->fields['entities_id'] !== (int)$row['entities_id'] || !Access::canReadRow($row)) {
+            if ((int)$ticket->fields['entities_id'] !== (int)$row['entities_id'] || !Access::canReadRow($row, $ticket)) {
                 continue;
             }
             $rows[] = [
-                'href' => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=' . (int)$row['tickets_id'],
-                'ticket' => (int)$row['tickets_id'], 'id' => (int)$row['id'],
+                'href' => $CFG_GLPI['root_doc'] . '/front/' . strtolower($ref->type) . '.form.php?id=' . $ref->id,
+                'ticket' => $ref->id, 'itemtype' => $ref->type, 'id' => (int)$row['id'],
+                'parent_label' => $ticket::getTypeName(1) . ' #' . $ref->id,
                 'state' => I18n::state($row['state']), 'updated' => $row['updated_utc'],
             ];
         }
@@ -58,18 +60,36 @@ final class Recovery
         ]);
     }
 
-    public static function review(int $ticketId, int $id, string $revision, string $outcome, string $reference): bool
+    /** A shared native table is not proof of a shared parent; IDs may overlap. */
+    public static function matchesNativeParent(ItemRef $ref, string $kind, array $nativeFields): bool
     {
+        foreach ($ref->nativeWhere($kind) as $field => $value) {
+            if (!isset($nativeFields[$field]) || (string)$nativeFields[$field] !== (string)$value) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static function review(
+        int $ticketId,
+        int $id,
+        string $revision,
+        string $outcome,
+        string $reference,
+        string $type = 'Ticket'
+    ): bool {
         if (!in_array($outcome, ['not_confirmed', 'seen'], true)) {
             throw new RuntimeException('Invalid review');
         }
-        self::ticket($ticketId);
+        $ref = ItemRef::of($type, $ticketId);
+        self::ticket($ref->id, $ref->type);
         $repository = new Repository();
-        return $repository->withMessageLock($id, function () use ($repository, $ticketId, $id, $revision, $outcome, $reference): bool {
-            $ticket = self::ticket($ticketId);
+        return $repository->withMessageLock($id, function () use ($repository, $ref, $id, $revision, $outcome, $reference): bool {
+            $ticket = self::ticket($ref->id, $ref->type);
             $row = $repository->find($id);
             if (
-                !$row || !Access::canReadRow($row) || (int)$row['tickets_id'] !== $ticketId
+                !$row || ItemRef::fromRow($row)->storage() !== $ref->storage() || !Access::canReadRow($row, $ticket)
                 || (int)$row['entities_id'] !== (int)$ticket->fields['entities_id']
                 || (string)$row['revision'] !== $revision || !in_array($row['state'], ['processing', 'failed'], true)
             ) {
@@ -87,7 +107,7 @@ final class Recovery
             $kind = $row['kind'] ?? 'followup';
             if ($outcome === 'seen') {
                 $reviewed = Forms::positive($reference);
-                $class = Access::nativeClass($kind);
+                $class = $ref->nativeClass($kind);
                 $native = new $class();
                 if (
                     $reviewed <= Repository::nativeBaseline($row) || !$native->getFromDB($reviewed)
@@ -96,13 +116,16 @@ final class Recovery
                 ) {
                     throw new RuntimeException('Invalid publication reference.');
                 }
-                $correctParent = $kind === 'task'
-                    ? (int)$native->fields['tickets_id'] === $ticketId
-                    : $native->fields['itemtype'] === Ticket::class && (int)$native->fields['items_id'] === $ticketId;
-                $correctVisibility = $kind === 'solution'
+                $correctParent = self::matchesNativeParent($ref, $kind, $native->fields);
+                $correctVisibility = in_array($kind, ['solution', 'approval'], true)
                     ? !(bool)$row['is_private']
                     : (int)$native->fields['is_private'] === (int)$row['is_private'];
-                if (!$correctParent || !$correctVisibility) {
+                $correctApprover = $kind !== 'approval' || (
+                    (int)($row['approval_approver_id'] ?? 0) > 0
+                    && $native->fields['itemtype_target'] === \User::class
+                    && (int)$native->fields['items_id_target'] === (int)$row['approval_approver_id']
+                );
+                if (!$correctParent || !$correctVisibility || !$correctApprover) {
                     throw new RuntimeException('Invalid publication reference.');
                 }
             } elseif ($reference !== '') {

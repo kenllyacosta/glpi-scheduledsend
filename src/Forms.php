@@ -20,9 +20,19 @@ final class Forms
         return $CFG_GLPI['root_doc'] . '/plugins/scheduledsend/action';
     }
 
-    public static function token(): string
+    public static function token(?ItemRef $ref = null): string
     {
-        return $_SESSION['scheduledsend_csrf'] ??= bin2hex(random_bytes(32));
+        $token = $_SESSION['scheduledsend_csrf'] ??= bin2hex(random_bytes(32));
+        if (!is_string($token)) {
+            throw new InvalidArgumentException('Invalid session token.');
+        }
+        return self::boundToken($token, $ref);
+    }
+
+    private static function boundToken(string $token, ?ItemRef $ref): string
+    {
+        return $ref === null ? $token
+            : hash_hmac('sha256', 'scheduledsend:item:' . $ref->type . ':' . $ref->id, $token);
     }
 
     public static function hidden(string $name, mixed $value): string
@@ -37,12 +47,12 @@ final class Forms
             . self::hidden('ss_token', self::token());
     }
 
-    public static function verify(): bool
+    public static function verify(?ItemRef $ref = null): bool
     {
         return isset($_SESSION['scheduledsend_csrf'], $_POST['ss_token'])
             && is_string($_SESSION['scheduledsend_csrf'])
             && is_string($_POST['ss_token'])
-            && hash_equals($_SESSION['scheduledsend_csrf'], $_POST['ss_token']);
+            && hash_equals(self::boundToken($_SESSION['scheduledsend_csrf'], $ref), $_POST['ss_token']);
     }
 
     public static function positive(mixed $value): int
@@ -62,6 +72,13 @@ final class Forms
         return $_POST[$key];
     }
 
+    /** Legacy ticket posts omit itemtype; Change always submits its explicit native type. */
+    public static function itemRef(): ItemRef
+    {
+        $type = array_key_exists('itemtype', $_POST) ? self::value('itemtype') : 'Ticket';
+        return ItemRef::of($type, self::positive($_POST['ticket'] ?? null));
+    }
+
     /** Validate a submitted IANA zone before using it for date conversion. */
     public static function zone(): string
     {
@@ -70,33 +87,38 @@ final class Forms
         return Policy::zone($zone)->getName();
     }
 
-    public static function due(?\Ticket $ticket = null): string
+    public static function due(?\CommonITILObject $ticket = null): string
     {
         $preset = self::value('preset');
         return self::scheduleDue($preset, self::zone(), $preset === 'custom' ? self::value('due') : '', $ticket);
     }
 
-    public static function scheduleDue(string $preset, string $zone, string $custom, ?\Ticket $ticket): string
+    public static function scheduleDue(string $preset, string $zone, string $custom, ?\CommonITILObject $ticket): string
     {
         if (!in_array($preset, ['custom', 'hour', 'tomorrow', 'workday', 'business'], true)) {
             throw new InvalidArgumentException('Invalid preset.');
         }
         if ($preset === 'business') {
             if ($ticket === null) {
-                throw new InvalidArgumentException('No ticket context.');
+                throw new InvalidArgumentException('No item context.');
             }
             return CalendarSchedule::due($preset, $zone, $ticket, null);
         }
         return Policy::due($preset === 'custom' ? $custom : $preset, null, $zone);
     }
 
-    public static function ticketUrl(int $id, string $tab): string
+    public static function ticketUrl(int $id, string $tab, string $type = 'Ticket'): string
     {
         // GLPI 12.0.3 CommonGLPI::addStandardTab builds the
         // key ClassName . '$' . tab index (default 1). Ajax selects the
         // native Session::getActiveTab() value for the item type.
-        \Session::setActiveTab(\Ticket::class, $tab . '$1');
-        return \Ticket::getFormURLWithID($id);
+        $ref = ItemRef::of($type, $id);
+        $class = match ($ref->type) {
+            'Ticket' => \Ticket::class,
+            'Change' => \Change::class,
+        };
+        \Session::setActiveTab($class, $tab . '$1');
+        return $class::getFormURLWithID($ref->id);
     }
 
     public static function zoneChoices(): array

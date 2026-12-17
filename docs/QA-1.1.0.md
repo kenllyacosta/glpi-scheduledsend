@@ -1,0 +1,21 @@
+# 1.1.0-rc.1 — acceptance plan (not evidence of native execution)
+
+Use GLPI 12.0.3, PHP 8.3, MariaDB 10.11, an isolated clone or fresh VM, Mailpit without relay and synthetic identities in sibling entities. Verify the exact candidate commit, downloadable runtime archive, runtime manifest and SHA-256. Preserve all initial evidence, including failures. Never perform destructive or fault-injection testing in production.
+
+| Test | Expected result |
+|---|---|
+| Upgrade from RC1 and 1.0.0; reinstall | Existing messages/events, native links, profile grants, including zero, entity settings and cron intact. New column(s) have safe defaults; migration repeated without data loss. |
+| Fresh installation | Empty queue; full ScheduledSend rights for native eligible Super-Admin only; CLI automatic action scheduled at 60 s. |
+| Native solution schedule | Schedule a public solution on open synthetic ticket, no state transition or mail before due; at due native solution author and ticket status correct, native notification parity with separately marked HTTP solution control. No blind retry after fault. No duplicate-linked/solved/deleted publication. Investigate previous native PHP fault if reproduced. |
+| Positive mentions | Native editor autocompletion on typing @, selectable eligible actor, real mention markup survives create/edit/reload, native notification only at publication. Compare recipient identities/content to native control with separate markers. |
+| Mention restrictions | Forged ID; other entity; removed actor; inactive or expired recipient; revoked permission; any native private mention; disabled author mention setting; malformed/nested or repeated ID; payload containing event/active URL. Reject or suspend before native write; no observer/notification created before due or for unauthorized target. |
+| Approval request positive | Open eligible ticket, eligible user approver, select schedule. No native validation, status change, email or approval visible until due. At due exactly one native approval request with waiting status, intended target, correct author and comment; native GLPI approval response flow is unchanged. Compare native event/notification/recipient and status changes against HTTP control. |
+| Approval request negatives | Wrong/disabled/expired recipient, no native validate right, sibling entity, lost author CREATE right, solved/deleted/moved ticket, unsupported private/attachment/publish-if-changed inputs. No native approval or mail; mutation denied or suspended/cancelled. |
+| Approval management | Edit/reprogram date/comment; forged target changes cannot mutate the immutable approver, cancel with no native validation, publish on next cron, author-only pending body, no cross-entity visibility in reports/reconciliation. |
+| Mention concurrent actor removal / approver grants | Race native actor unlink (deleted before ticket date_mod update) against publication; direct actor current locking read must agree with snapshot or suspend. Verify no new observer or unauthorized communication. Race account/entity/profile revocation as a separate case; full native outcomes are not yet proven. |
+| Cron and concurrency | Real permanent scheduler without --force, repeated and concurrent runs: one native item and no duplicate mail. |
+| Interruption | SIGKILL after claim, native add and transition before commit; rollback where applicable, no uncertain retry, manual reconciliation; after commit durable native record and notifications, no duplicate. Use isolated synthetic fixtures and restore original Worker hash. |
+| Security and UX | Two sibling entities and distinct native sessions; CSRF, forged edits and recipients, escaped draft, public/private notification privacy, CSV no-store, responsive/TinyMCE/keyboard, localized labels. |
+| Restore and Marketplace | Restore coherent backup in clone; verify exact archives and test Marketplace install/update only after approval. |
+
+The previous RC and 1.0.0 checks do not certify the new native features. The historical private-task email positive control, public-solution notification fault, full negative attachments HTTP matrix, visual testing, clone restore and broad load/coverage validation also remain to be closed.

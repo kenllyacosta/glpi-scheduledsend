@@ -7,13 +7,10 @@ declare(strict_types=1);
 namespace GlpiPlugin\Scheduledsend;
 
 use CommonDBTM;
+use CommonITILObject;
 use Document;
-use ITILFollowup;
-use ITILSolution;
 use RuntimeException;
 use Session;
-use Ticket;
-use TicketTask;
 
 /**
  * Candidate feature: public deferred attachments. Pending bytes live exclusively in
@@ -141,7 +138,7 @@ final class Attachments
      * the worker commits. If anything fails, the worker must roll back and mark
      * uncertainty, never retry. Followup email may be built before attachment linking.
      */
-    public static function publish(Ticket $ticket, array $row, CommonDBTM $nativeObject, array $prepared): void
+    public static function publish(CommonITILObject $ticket, array $row, CommonDBTM $nativeObject, array $prepared): void
     {
         if ($prepared === []) {
             if (self::decode($row['attachments'] ?? null) !== []) {
@@ -157,22 +154,21 @@ final class Attachments
             throw new RuntimeException('Attachment policy no longer permits publication.');
         }
         $kind = $row['kind'] ?? 'followup';
-        $expectedClass = match ($kind) {
-            'followup' => ITILFollowup::class,
-            'task' => TicketTask::class,
-            'solution' => ITILSolution::class,
-            default => throw new RuntimeException('Unsupported attachment target.'),
-        };
+        $ref = ItemRef::fromItem($ticket);
+        if (
+            !in_array($kind, ['followup', 'task', 'solution'], true)
+            || ItemRef::fromRow($row)->storage() !== $ref->storage()
+        ) {
+            throw new RuntimeException('Unsupported attachment target.');
+        }
+        $expectedClass = $ref->nativeClass($kind);
         $nativeId = $nativeObject->getID();
         if (
             get_class($nativeObject) !== $expectedClass || $nativeId <= 0
             || !$nativeObject->getFromDB($nativeId)
             || (int)$nativeObject->fields['users_id'] !== (int)$row['users_id']
             || (bool)($nativeObject->fields['is_private'] ?? false)
-            || ($kind === 'task'
-                ? (int)$nativeObject->fields['tickets_id'] !== $ticket->getID()
-                : ($nativeObject->fields['itemtype'] !== Ticket::class
-                    || (int)$nativeObject->fields['items_id'] !== $ticket->getID()))
+            || !self::hasNativeParent($nativeObject, $ref, $kind)
             || !$nativeObject->canAddItem(Document::class)
         ) {
             throw new RuntimeException('Native attachment target not authorized.');
@@ -180,6 +176,19 @@ final class Attachments
         foreach ($prepared as $file) {
             self::createDocument($ticket, $nativeObject, $file);
         }
+    }
+
+    private static function hasNativeParent(CommonDBTM $native, ItemRef $ref, string $kind): bool
+    {
+        foreach ($ref->nativeWhere($kind) as $field => $value) {
+            if (!array_key_exists($field, $native->fields)) {
+                return false;
+            }
+            if (is_int($value) ? (int)$native->fields[$field] !== $value : $native->fields[$field] !== $value) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static function validateName(string $name): void
@@ -240,7 +249,7 @@ final class Attachments
         return $files;
     }
 
-    private static function createDocument(Ticket $ticket, CommonDBTM $nativeObject, array $file): void
+    private static function createDocument(CommonITILObject $ticket, CommonDBTM $nativeObject, array $file): void
     {
         global $DB;
         $tmp = realpath(GLPI_TMP_DIR);
