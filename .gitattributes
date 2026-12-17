@@ -7,3 +7,6 @@
 *.md text eol=lf
 *.sha256 text eol=lf
 RUNTIME-SHA256SUMS text eol=lf
+
+*.svg text eol=lf
+*.png binary

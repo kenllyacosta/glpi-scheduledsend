@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ROOT_FILES = (
     "setup.php",
     "hook.php",
+    "logo.png",
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
@@ -68,7 +69,7 @@ def runtime_manifest(files):
     """Require exactly one SHA-256 entry for every runtime file, no extras."""
     expected = {
         name for name in files
-        if name in ("setup.php", "hook.php")
+        if name in ("setup.php", "hook.php", "logo.png")
         or name.startswith(("src/", "templates/"))
     }
     seen = set()

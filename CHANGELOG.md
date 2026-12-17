@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (planned 1.1.1)
+
+- Native installed-plugin logo and matching vector/catalog assets; include the root PNG in both verified distribution archives and the runtime manifest.
+
 ## 1.1.0
 
 - Native Ticket and Change scheduling: follow-ups, tasks, public solutions and individual approval requests.

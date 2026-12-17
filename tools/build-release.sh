@@ -18,7 +18,7 @@ mkdir -p "$OUT"
 TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
 mkdir "$TMP/scheduledsend"
-for item in setup.php hook.php src templates LICENSE README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md RELEASE-NOTES.md RUNTIME-SHA256SUMS docs; do
+for item in setup.php hook.php logo.png src templates LICENSE README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md RELEASE-NOTES.md RUNTIME-SHA256SUMS docs; do
     cp -a "$ROOT/$item" "$TMP/scheduledsend/"
 done
 [[ -z $(find "$TMP" -type l -print -quit) ]]

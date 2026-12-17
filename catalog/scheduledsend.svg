@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>ScheduledSend</title>
+  <rect x="4" y="4" width="120" height="120" rx="27" fill="#17445b"/>
+  <path d="M31 28h49a10 10 0 0 1 10 10v31a10 10 0 0 1-10 10H40L25 92V39a11 11 0 0 1 6-11Z" fill="#fff"/>
+  <path d="M37 43h38M37 57h26" stroke="#17445b" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="87" cy="87" r="29" fill="#17445b"/>
+  <circle cx="87" cy="87" r="24" fill="#f6c453"/>
+  <path d="M87 72v16l11 7" fill="none" stroke="#17445b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

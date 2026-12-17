@@ -39,3 +39,4 @@ f0da712c005c973cff99a32a6b6911deb4c05194ec5600b2da855122798c9374  ./src/ReportLa
 4e3f74a27d30c8121c5f6da3b395ff0f21999ce21b59c68d5cd5c1ca0af3a8df  ./templates/recovery_tab.html.twig
 802e988a96c23fccef71db19e03ba458ee86f7c7299df003c8734311302cd0a3  ./templates/reports.html.twig
 7b44b76adfde44345bf7517240ba1993a49295f371d90615ac0a8ad4d48ff864  ./templates/ticket_tab.html.twig
+63de7e24b5d77a5b33bc91cda13cb3d1ee79c714902a26bd214097c1fc8e881c  ./logo.png

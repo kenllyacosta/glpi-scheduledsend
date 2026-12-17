@@ -1,5 +1,7 @@
 # ScheduledSend for GLPI
 
+![ScheduledSend logo](logo.png)
+
 [![GitHub Actions](https://github.com/kenllyacosta/glpi-scheduledsend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kenllyacosta/glpi-scheduledsend/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/kenllyacosta/glpi-scheduledsend?label=release)](https://github.com/kenllyacosta/glpi-scheduledsend/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kenllyacosta/glpi-scheduledsend/total)](https://github.com/kenllyacosta/glpi-scheduledsend/releases)
