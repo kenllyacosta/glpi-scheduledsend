@@ -1,6 +1,6 @@
-# Installation and upgrade — v1.0.0 stable / next candidate
+# Installation and upgrade — v1.1.0 stable
 
-The tagged stable commands below install v1.0.0. For 1.1.0-rc.2, use the verified Actions candidate runtime only in a dedicated GLPI 12.0.3 lab; do not assume a public candidate tag or release exists. See QA-1.1.0-RC2.md.
+The tagged commands below install v1.1.0 after successful publication by GitHub Actions. See [final QA](QA-1.1.0-FINAL.md) and [ASOTECH controlled upgrade](ASOTECH-UPGRADE-1.1.0.md).
 
 Target: GLPI 12.0.3, PHP 8.3 (DOM, fileinfo, mysqli), MariaDB 10.11. Commands below assume Ubuntu, GLPI at `/var/www/glpi`, web user `www-data` and an authorized administrator named `glpi`; adapt these after inspecting your instance. Use a trusted shell account. No changes to GLPI core.
 
@@ -21,7 +21,7 @@ If ScheduledSend already exists, **use the upgrade section, not the fresh-instal
 ## 2. Download verified release assets (recommended)
 
 ```bash
-VERSION=1.0.0
+VERSION=1.1.0
 BASE="https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v${VERSION}"
 WORKDIR=$(mktemp -d)
 (
@@ -46,7 +46,7 @@ Stop on any failure. Do not install GitHub's automatic **Source code** archive. 
 No ZIP or Composer is required for this route. Use a fresh working directory outside GLPI. Confirm the tag/commit against the successful GitHub release workflow before proceeding.
 
 ```bash
-VERSION=1.0.0
+VERSION=1.1.0
 WORKDIR=$(mktemp -d)
 (
     set -euo pipefail
@@ -97,7 +97,7 @@ Fresh install defaults: all eight permissions for native Super-Admin profiles wi
 ## 5. Configure entity scope and start the native scheduler
 
 - Administration → Profiles → Scheduled sends: grant only needed rights to pilot central profiles. Super-Admin defaults do not override native ACLs. Log out and back in after editing rights.
-- Administration → Entities → Scheduled sends: explicitly enable/disable every relevant entity, including root; missing configuration defaults to enabled. Set a calendar if using next business day, suspend on ticket change, keep attachments disabled. Use only follow-ups initially; per-type switches are not implemented.
+- Administration → Entities → Scheduled sends: explicitly enable/disable every relevant entity, including root; missing configuration defaults to enabled. Set a calendar if using next business day, suspend on ticket/change update, keep attachments disabled. Use only follow-ups initially; per-type switches are not implemented.
 - Setup → Automatic actions → `scheduledsendpublish`: verify Scheduled, CLI, 60 seconds and intended batch/window. On upgrade existing settings are preserved and the operator can enable a previously disabled action explicitly.
 - Check if the GLPI scheduler already exists; never create a duplicate.
 
@@ -124,7 +124,7 @@ SELECT state,COUNT(*) AS count FROM glpi_plugin_scheduledsend_messages GROUP BY 
 
 For initial acceptance, schedule a private follow-up in an internal synthetic ticket in an isolated environment, wait for the real scheduler, confirm one native follow-up, expected recipient privacy, one attempt and no early or duplicate publication. Check the actual email audience. Complete a verified restore and native integration regression before enabling production use.
 
-## 6. Upgrade from 0.9.0-rc.1, 1.0.0 or the laboratory 0.1.1 baseline
+## 6. Upgrade from 1.1.0-rc.1/rc.2, 1.0.0, 0.9.0-rc.1 or the laboratory 0.1.1 baseline
 
 Test the exact new package on a clone first and back up code, configuration, encryption keys, DB and documents. Schedule a controlled window, pause ScheduledSend and relevant concurrent writers, wait for active processes to finish, and resolve pending/processing/uncertain messages without blind requeue. Do not uninstall, delete data, or run schema-changing commands against an unknown version. Preserve historical digests, rights and cron settings before changes.
 

@@ -30,7 +30,8 @@
       "@php tests/approvals.php",
       "@php tests/mentions.php",
       "@php tests/change-native.php",
-      "@php tests/change-repository.php"
+      "@php tests/change-repository.php",
+      "@php tests/plugin-directory-links.php"
     ],
     "style": "@php tools/check-style.php"
   }

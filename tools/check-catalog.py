@@ -7,7 +7,12 @@ import xml.etree.ElementTree as ET
 
 root_dir = Path(__file__).resolve().parent.parent
 catalog_dir = root_dir / "catalog"
-root = ET.parse(catalog_dir / "scheduledsend.xml.template").getroot()
+descriptor = catalog_dir / "scheduledsend.xml"
+assert descriptor.read_bytes() == (catalog_dir / "scheduledsend.xml.template").read_bytes()
+root = ET.parse(descriptor).getroot()
+setup = (root_dir / "setup.php").read_text()
+canonical = re.search(r"^const PLUGIN_SCHEDULEDSEND_VERSION = '([^']+)';$", setup, re.M).group(1)
+assert root.findtext("versions/version/num") == canonical
 assert root.tag == "root"
 assert root.findtext("name") == "ScheduledSend"
 assert root.findtext("key") == "scheduledsend"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- DRAFT ONLY: describes the existing public stable release, not an approved catalog listing. Add synthetic screenshots and review before submission. Do not list an unreleased candidate. -->
+<!-- Prepared for v1.1.0; submit only after the public stable assets and URLs are verified. Not an approved listing. -->
 <root>
   <name>ScheduledSend</name>
   <key>scheduledsend</key>
@@ -7,14 +7,14 @@
   <logo>https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/catalog/scheduledsend.png</logo>
   <description>
     <short>
-      <en>Schedule ticket follow-ups, tasks and solutions.</en>
-      <es>Programa seguimientos, tareas y soluciones de tickets.</es>
-      <fr>Planifier les suivis, tâches et solutions des tickets.</fr>
+      <en>Schedule ticket and change follow-ups, tasks, solutions and approvals.</en>
+      <es>Programa seguimientos, tareas, soluciones y aprobaciones de tickets y cambios.</es>
+      <fr>Planifier les suivis, tâches, solutions et validations des tickets et changements.</fr>
     </short>
     <long>
-      <en>Schedule ticket communications, apply entity policies and use native GLPI automatic actions. Consult authorized metadata and audit reports.</en>
-      <es>Programa comunicaciones de tickets con políticas por entidad y acciones automáticas nativas. Consulta metadatos autorizados y auditoría.</es>
-      <fr>Planifiez les communications des tickets avec les politiques par entité et les actions automatiques natives. Consultez les métadonnées autorisées et les audits.</fr>
+      <en>Schedule ticket and change communications with native public mentions, individual approvals, per-entity policies, work calendars and native GLPI automatic actions. Consult authorized metadata and audit reports.</en>
+      <es>Programa comunicaciones de tickets y cambios con menciones públicas nativas, aprobaciones individuales, políticas por entidad, calendarios laborales y acciones automáticas nativas. Consulta metadatos autorizados y auditoría.</es>
+      <fr>Planifiez les communications des tickets et changements avec les mentions publiques natives, les validations individuelles, les politiques par entité, les calendriers et les actions automatiques natives. Consultez les métadonnées autorisées et les audits.</fr>
     </long>
   </description>
   <homepage>https://github.com/kenllyacosta/glpi-scheduledsend</homepage>
@@ -23,6 +23,11 @@
   <readme>https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/README.md</readme>
   <authors><author>ASOTECH</author></authors>
   <versions>
+    <version>
+      <num>1.1.0</num>
+      <compatibility>12.0.3</compatibility>
+      <download_url>https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v1.1.0/scheduledsend-1.1.0.tar.gz</download_url>
+    </version>
     <version>
       <num>1.0.0</num>
       <compatibility>12.0.3</compatibility>

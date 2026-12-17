@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Native Ticket and Change scheduling: follow-ups, tasks, public solutions and individual approval requests.
+- Native public rich-text @mentions with current actor and permission checks.
+- Plugin-directory repository URL and configuration link to the active entity, subject to native authorization.
+- Additive migration, preserved settings and historical data, entity isolation and recovery; RC2 native QA and operator clone acceptance documented.
+- Publish verified stable runtime archives through GitHub Actions. Marketplace review remains separate.
+
 ## 1.1.0-rc.2 — candidate (lab only)
 
 - Integrate ScheduledSend into Support → Changes (native GLPI Change).

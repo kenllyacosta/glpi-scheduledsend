@@ -58,3 +58,8 @@ nativeContract(ChangeValidation::VALIDATE !== CREATE, 'native change request/ans
 nativeContract(is_subclass_of(Change_User::class, CommonITILActor::class), 'native change actor relation');
 nativeContract(is_subclass_of(ITILFollowup::class, CommonDBTM::class), 'polymorphic follow-up class');
 nativeContract(is_subclass_of(ITILSolution::class, CommonDBTM::class), 'polymorphic solution class');
+
+// The plugin directory configuration link uses the native entity tab.
+nativeContract(defined(Glpi\Plugin\Hooks::class . '::CONFIG_PAGE'), 'native plugin configuration hook');
+nativeContract(is_callable([Session::class, 'getActiveEntity']), 'native active entity API');
+nativeContract(is_callable([Session::class, 'setActiveTab']), 'native entity tab selection API');

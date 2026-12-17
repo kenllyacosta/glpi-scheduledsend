@@ -1,5 +1,7 @@
 # Historical QA summary — 0.9.0-rc.1
 
+For the later release see [1.1.0 final QA](QA-1.1.0-FINAL.md). Historical results below are intentionally unchanged.
+
 **1.0.0 delta:** fresh-install permissions/cron defaults and distribution have changed. The prior evidence below is retained and must not be treated as a native integration test of the new release. CI executes the installation-policy tests and existing isolated suites. Check the exact 1.0.0 Actions run for the outcome. The operator confirmed installation and activation of RC1 and enabled its cron in production; the full final-artifact native regression is still required. The stable distribution does not claim completion of open scenarios.
 
 Scope: GLPI 12.0.3 / PHP 8.3 / MariaDB 10.11, isolated ASOTECH lab; summarized from operator-supplied execution logs, not independently rerun in the packaging workspace. The original laboratory bytes are recorded in `QA-RUNTIME-BASELINE.sha256`. The CI repair may derive formatted PHP with the same non-whitespace token stream; `RUNTIME-SHA256SUMS` binds the current package. Verify the formatter evidence and rerun targeted laboratory regression on the final archive before production. The original QA evidence is historical, not a claim that reformatted bytes were already tested.

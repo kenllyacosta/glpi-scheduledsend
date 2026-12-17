@@ -1,4 +1,6 @@
 # Plan de cierre QA — ScheduledSend 1.1.0-rc.2
+
+Historical plan and initial results: see [final QA](QA-1.1.0-FINAL.md) for subsequent acceptance, without rewriting earlier failures.
 **ASOTECH · GLPI 12.0.3 · 16-12-2026 · candidato, no aceptación PRO**
 
 ## Evidencias de RC1 aportadas por ASOTECH
