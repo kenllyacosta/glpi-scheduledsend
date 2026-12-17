@@ -63,3 +63,7 @@ nativeContract(is_subclass_of(ITILSolution::class, CommonDBTM::class), 'polymorp
 nativeContract(defined(Glpi\Plugin\Hooks::class . '::CONFIG_PAGE'), 'native plugin configuration hook');
 nativeContract(is_callable([Session::class, 'getActiveEntity']), 'native active entity API');
 nativeContract(is_callable([Session::class, 'setActiveTab']), 'native entity tab selection API');
+
+nativeContract(is_callable([Migration::class, 'addField']), 'native additive field API');
+nativeContract(is_callable([Migration::class, 'addKey']), 'native additive index API');
+nativeContract(is_callable([Migration::class, 'executeMigration']), 'native migration execution API');

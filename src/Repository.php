@@ -46,33 +46,73 @@ final class Repository
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
         ];
     }
-    /** Add columns and indexes only; legacy ticket rows retain their original identifiers. */
-    public static function migrations(): array
+    /**
+     * Exact historical field definitions. Migration::addField supports complete
+     * definitions; keep DATETIME, unsigned types, widths and defaults unchanged.
+     *
+     * @return array<string, string>
+     */
+    public static function migrationFields(): array
     {
         return [
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `body_format` varchar(8) NOT NULL DEFAULT 'text'",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `schedule_zone` varchar(64) NOT NULL DEFAULT 'America/Santo_Domingo'",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_by` int unsigned DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_utc` datetime DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_followup_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `kind` varchar(16) NOT NULL DEFAULT 'followup'",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `native_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `approval_approver_id` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `last_native_id` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `reviewed_native_id` int unsigned DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `task_duration` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `change_policy` varchar(16) NOT NULL DEFAULT 'suspend'",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `max_retries` tinyint unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `retry_delay` int unsigned NOT NULL DEFAULT 60",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `next_attempt_utc` datetime DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments` mediumtext DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `attachments_summary` text DEFAULT NULL",
-            "ALTER TABLE `" . self::TABLE . "` ADD INDEX IF NOT EXISTS `due_retry` (`state`,`next_attempt_utc`,`due_utc`,`id`)",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `itemtype` varchar(16) NOT NULL DEFAULT 'Ticket'",
-            "ALTER TABLE `" . self::TABLE . "` ADD COLUMN IF NOT EXISTS `changes_id` int unsigned NOT NULL DEFAULT 0",
-            "ALTER TABLE `" . self::TABLE . "` ADD INDEX IF NOT EXISTS `owner_change` (`itemtype`,`changes_id`,`entities_id`,`users_id`)",
+            'body_format' => "varchar(8) NOT NULL DEFAULT 'text'",
+            'schedule_zone' => "varchar(64) NOT NULL DEFAULT 'America/Santo_Domingo'",
+            'reviewed_by' => 'int unsigned DEFAULT NULL',
+            'reviewed_utc' => 'datetime DEFAULT NULL',
+            'reviewed_followup_id' => 'int unsigned DEFAULT NULL',
+            'kind' => "varchar(16) NOT NULL DEFAULT 'followup'",
+            'native_id' => 'int unsigned DEFAULT NULL',
+            'approval_approver_id' => 'int unsigned NOT NULL DEFAULT 0',
+            'last_native_id' => 'int unsigned NOT NULL DEFAULT 0',
+            'reviewed_native_id' => 'int unsigned DEFAULT NULL',
+            'task_duration' => 'int unsigned NOT NULL DEFAULT 0',
+            'change_policy' => "varchar(16) NOT NULL DEFAULT 'suspend'",
+            'max_retries' => 'tinyint unsigned NOT NULL DEFAULT 0',
+            'retry_delay' => 'int unsigned NOT NULL DEFAULT 60',
+            'next_attempt_utc' => 'datetime DEFAULT NULL',
+            'attachments' => 'mediumtext DEFAULT NULL',
+            'attachments_summary' => 'text DEFAULT NULL',
+            'itemtype' => "varchar(16) NOT NULL DEFAULT 'Ticket'",
+            'changes_id' => 'int unsigned NOT NULL DEFAULT 0',
         ];
     }
+
+    /** @return array<string, list<string>> */
+    public static function migrationIndexes(): array
+    {
+        return [
+            'due_retry' => ['state', 'next_attempt_utc', 'due_utc', 'id'],
+            'owner_change' => ['itemtype', 'changes_id', 'entities_id', 'users_id'],
+        ];
+    }
+
+    /** Additive native GLPI migrations; no backfill, replacement or downgrade. */
+    public static function migrate(): bool
+    {
+        global $DB;
+        $migration = new \Migration(PLUGIN_SCHEDULEDSEND_VERSION);
+        foreach (self::migrationFields() as $field => $definition) {
+            $migration->addField(self::TABLE, $field, $definition);
+        }
+        foreach (self::migrationIndexes() as $name => $columns) {
+            $migration->addKey(self::TABLE, $columns, $name);
+        }
+        $migration->executeMigration();
+
+        // Do not create grants or a task unless the final schema is present.
+        foreach (self::migrationFields() as $field => $definition) {
+            if (!$DB->fieldExists(self::TABLE, $field, false)) {
+                return false;
+            }
+        }
+        foreach (self::migrationIndexes() as $name => $columns) {
+            if (!isIndex(self::TABLE, $name)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** A DB-session advisory lock spans the durable claim and the native publication. */
     public function withMessageLock(int $id, callable $operation): bool
     {

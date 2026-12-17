@@ -185,8 +185,9 @@ parentCheck($DB->rows[1]['state'], 'suspended', 'Change state changed');
 parentCheck($DB->rows[0]['state'], 'processing', 'same-number ticket state unchanged');
 parentCheck(count($DB->audits), 1, 'one legitimate audit');
 
-$ddl = implode("\n", Repository::migrations());
-parentCheck(str_contains($ddl, "ADD COLUMN IF NOT EXISTS `itemtype` varchar(16) NOT NULL DEFAULT 'Ticket'"), true, 'itemtype defaults to Ticket without rewriting legacy rows');
-parentCheck(str_contains($ddl, "ADD COLUMN IF NOT EXISTS `changes_id` int unsigned NOT NULL DEFAULT 0"), true, 'Change ID defaults to zero on legacy rows');
+$fields = Repository::migrationFields();
+$ddl = implode("\n", $fields);
+parentCheck($fields['itemtype'] === "varchar(16) NOT NULL DEFAULT 'Ticket'", true, 'itemtype defaults to Ticket without rewriting legacy rows');
+parentCheck($fields['changes_id'] === 'int unsigned NOT NULL DEFAULT 0' , true, 'Change ID defaults to zero on legacy rows');
 parentCheck(preg_match('/\b(DROP|UPDATE|DELETE|TRUNCATE)\b/i', $ddl), 0, 'no destructive migration or backfill');
 echo "PASS $count ticket/Change repository contract checks\n";

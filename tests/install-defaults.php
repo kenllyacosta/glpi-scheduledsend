@@ -22,6 +22,9 @@ const DELETE = 8;
 final class InstallDatabase
 {
     public array $tables = [];
+    public array $fields = [];
+    public array $indexes = [];
+    public bool $failMigration = false;
     public array $profiles = [
         ['id' => 4, 'name' => 'Primary administrator', 'interface' => 'central'],
         ['id' => 42, 'name' => 'Ops Root', 'interface' => 'central'],
@@ -52,6 +55,11 @@ final class InstallDatabase
     {
         $this->events[] = ['exists', $table, $usecache];
         return isset($this->tables[$table]);
+    }
+
+    public function fieldExists(string $table, string $field, bool $usecache = true): bool
+    {
+        return isset($this->fields[$table][$field]);
     }
 
     public function request(array $criteria): array
@@ -106,6 +114,67 @@ final class InstallDatabase
         }
         $this->rights[] = $row;
         return true;
+    }
+}
+
+// Model the native Migration contract; the real class is exercised in the
+// separate native migration integration test against a disposable database.
+function isIndex(string $table, string $name): bool
+{
+    global $DB;
+    return isset($DB->indexes[$table][$name]);
+}
+
+final class Migration
+{
+    private array $fields = [];
+    private array $indexes = [];
+
+    public function __construct(string $version)
+    {
+        if ($version !== PLUGIN_SCHEDULEDSEND_VERSION) {
+            throw new RuntimeException('Unexpected migration version');
+        }
+    }
+
+    public function addField(string $table, string $field, string $definition): bool
+    {
+        global $DB;
+        if (!$DB->tableExists($table, false)) {
+            throw new RuntimeException('Missing table');
+        }
+        if ($DB->fieldExists($table, $field, false)) {
+            return false;
+        }
+        $this->fields[$table][$field] = $definition;
+        return true;
+    }
+
+    public function addKey(string $table, array $columns, string $name): void
+    {
+        if (!isIndex($table, $name)) {
+            $this->indexes[$table][$name] = $columns;
+        }
+    }
+
+    public function executeMigration(): void
+    {
+        global $DB;
+        if ($DB->failMigration) {
+            return;
+        }
+        foreach ($this->fields as $table => $fields) {
+            foreach ($fields as $field => $definition) {
+                $DB->events[] = ['native-add-field', $field];
+                $DB->fields[$table][$field] = $definition;
+            }
+        }
+        foreach ($this->indexes as $table => $indexes) {
+            foreach ($indexes as $name => $columns) {
+                $DB->events[] = ['native-add-key', $name];
+                $DB->indexes[$table][$name] = $columns;
+            }
+        }
     }
 }
 
@@ -226,6 +295,8 @@ checkInstall(InstallDefaults::allRights() === FULL_RIGHTS, 'all eight rights');
 $DB = new InstallDatabase();
 $nativeRights = $DB->rights;
 checkInstall(plugin_scheduledsend_install(), 'fresh install');
+checkInstall($DB->fields[Repository::TABLE] === Repository::migrationFields(), 'exact additive native field definitions');
+checkInstall($DB->indexes[Repository::TABLE] === Repository::migrationIndexes(), 'exact native indexes');
 checkInstall(pluginRights($DB) === array_replace(ALL_ZERO, [4 => FULL_RIGHTS, 42 => FULL_RIGHTS]),
     'only central native administrators with both native UPDATE rights are granted all plugin rights');
 checkInstall($DB->task === taskDefaults(CronTask::STATE_WAITING), 'fresh cron enabled with CLI and exact defaults');
@@ -255,6 +326,7 @@ $originalRights = pluginRights($DB);
 $originalTask = $DB->task;
 $DB->events = [];
 checkInstall(plugin_scheduledsend_install(), 'upgrade/reinstall');
+checkInstall(!recorded($DB, 'native-add-field') && !recorded($DB, 'native-add-key'), 'native migration is a no-op after installation');
 checkInstall(pluginRights($DB) === $originalRights + [99 => 0], 'historical and zero rights preserved; new rights default zero');
 checkInstall($DB->task === $originalTask, 'intentionally disabled custom task unchanged');
 checkInstall(!recorded($DB, 'register') && !recorded($DB, 'native-super-admins'), 'existing cron and permissions not reinitialized');
@@ -287,6 +359,14 @@ checkInstall(isset($DB->tables[Repository::TABLE]), 'DDL failure can leave parti
 $DB->failTable = null;
 checkInstall(plugin_scheduledsend_install() && pluginRights($DB) === ALL_ZERO
     && $DB->task === taskDefaults(CronTask::STATE_DISABLE), 'retry of partial DDL fail is conservative');
+
+$DB = new InstallDatabase();
+$DB->failMigration = true;
+checkInstall(!plugin_scheduledsend_install() && pluginRights($DB) === [] && $DB->task === null,
+    'missing migrated fields fail closed before grants/task');
+$DB->failMigration = false;
+checkInstall(plugin_scheduledsend_install() && pluginRights($DB) === ALL_ZERO
+    && $DB->task === taskDefaults(CronTask::STATE_DISABLE), 'partial native migration retry stays conservative');
 
 $DB = new InstallDatabase();
 $DB->failTable = EntitySettings::TABLE;

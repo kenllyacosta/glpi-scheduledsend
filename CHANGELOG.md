@@ -3,6 +3,8 @@
 ## 1.1.1-rc.1 — candidate (lab only)
 
 - Native installed-plugin logo and matching vector/catalog assets; include the root PNG in both verified distribution archives and the runtime manifest.
+- Use native GLPI Migration for additive schema changes; retain the exact historical field definitions and transaction locking.
+- Add a disposable GLPI/MariaDB migration gate and Marketplace catalog, public downloads and code-review workflows.
 
 ## 1.1.0
 

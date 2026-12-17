@@ -127,9 +127,10 @@ try {
     rcCheck(true, true, 'arbitrary native class rejected');
 }
 
-$ddl = implode("\n", Repository::migrations());
+$fields = Repository::migrationFields();
+$ddl = implode("\n", $fields);
 foreach (['itemtype','changes_id','kind','approval_approver_id','native_id','last_native_id','reviewed_native_id','task_duration','change_policy','max_retries','retry_delay','next_attempt_utc','attachments','attachments_summary'] as $column) {
-    rcCheck(str_contains($ddl, 'ADD COLUMN IF NOT EXISTS `'.$column.'`'), true, 'additive migration '.$column);
+    rcCheck(array_key_exists($column, $fields), true, 'additive migration '.$column);
 }
 rcCheck(preg_match('/\b(DROP|DELETE|TRUNCATE)\b/i', $ddl), 0, 'RC schema migration non-destructive');
 echo "PASS $count RC core checks\n";

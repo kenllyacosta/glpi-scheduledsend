@@ -1,0 +1,48 @@
+name: Marketplace technical review
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate local catalog and database inventory
+        run: |
+          python3 tools/check-catalog.py
+          python3 tools/check-marketplace.py
+      - name: Verify published stable catalog URLs, assets and checksums
+        run: python3 tools/check-catalog-online.py
+  glpi-style-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: php-cs-fixer:3.95.0
+          coverage: none
+      - name: Report PER-CS and selected GLPI 12 conventions (advisory formatting)
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/marketplace-style"
+          set +e
+          php-cs-fixer fix --dry-run --diff --using-cache=no --config=tools/php-cs-fixer-marketplace.php 2>&1 | tee "${RUNNER_TEMP}/marketplace-style/report.txt"
+          status=${PIPESTATUS[0]}
+          set -e
+          printf 'exit=%s\n' "$status" | tee "${RUNNER_TEMP}/marketplace-style/status.txt"
+          if [[ "$status" = 8 ]]; then
+            echo "::warning::Additional GLPI-style formatting changes are proposed; review the report before Marketplace submission."
+          elif [[ "$status" != 0 ]]; then
+            exit "$status"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glpi-style-review
+          path: ${{ runner.temp }}/marketplace-style/
+          if-no-files-found: warn

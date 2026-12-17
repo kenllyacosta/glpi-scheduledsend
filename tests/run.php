@@ -64,7 +64,7 @@ foreach (['<p>&nbsp;</p>', '<img src="https://example.org/pixel.png">', '<p>Hi<s
     rejects(fn()=>Content::sanitize($value), 'reject rich text '.$index);
 }
 check(Content::editorValue(['body_format'=>'html','body'=>base64_encode('<p><b>Hola</b></p>')]), '<p><b>Hola</b></p>', 'HTML survives stored payload');
-$ddl = implode("\n", Repository::migrations());
+$ddl = implode("\n", Repository::migrationFields());
 check(str_contains($ddl, "DEFAULT 'text'"), true, 'legacy default');
 check(str_contains($ddl, "DEFAULT 'America/Santo_Domingo'"), true, 'legacy time zone');
 check(preg_match('/\b(DROP|DELETE|TRUNCATE)\b/i', $ddl), 0, 'migration no destructive DDL');

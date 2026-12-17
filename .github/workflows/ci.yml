@@ -33,6 +33,7 @@ jobs:
           for f in tools/*.sh; do bash -n "$f"; done
           python3 -m py_compile tools/validate-package.py tools/check-catalog.py
           python3 tools/check-catalog.py
+          python3 tools/check-marketplace.py
   quality:
     runs-on: ubuntu-latest
     steps:
@@ -62,8 +63,44 @@ jobs:
         run: php tests/native-contract-1.1.php
       - name: PHP CodeSniffer (release gate)
         run: composer style
+  native-migration:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: scheduledsend-ci-root
+          MARIADB_DATABASE: scheduledsend_ci
+          MARIADB_USER: scheduledsend_ci
+          MARIADB_PASSWORD: scheduledsend-ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, libxml, mysqli, pdo_mysql, fileinfo, mbstring, xml, curl, gd, intl, zip, bz2, sodium
+          coverage: none
+      - name: Install exact native GLPI on disposable MariaDB (no production credentials)
+        run: |
+          git clone --depth 1 --branch 12.0.3 https://github.com/glpi-project/glpi.git "$RUNNER_TEMP/glpi-native"
+          composer --working-dir="$RUNNER_TEMP/glpi-native" install --no-dev --no-interaction --prefer-dist --no-scripts
+          cd "$RUNNER_TEMP/glpi-native"
+          php bin/console database:install --db-host=127.0.0.1 --db-port=3306 --db-name=scheduledsend_ci --db-user=scheduledsend_ci --db-password=scheduledsend-ci --no-telemetry --no-interaction
+      - name: Real migration, historical rows, exact defaults and idempotence
+        env:
+          GLPI_ANALYSIS_ROOT: ${{ runner.temp }}/glpi-native
+        run: php tests/native-migration.php
   package:
-    needs: [checks, quality]
+    needs: [checks, quality, native-migration]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.build.outputs.version }}
@@ -90,7 +127,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.repository == 'kenllyacosta/glpi-scheduledsend' &&
       needs.package.outputs.version == '1.1.1'
-    needs: [checks, quality, package]
+    needs: [checks, quality, native-migration, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
