@@ -1,5 +1,14 @@
 # ScheduledSend for GLPI
 
+[![GitHub Actions](https://github.com/kenllyacosta/glpi-scheduledsend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kenllyacosta/glpi-scheduledsend/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/kenllyacosta/glpi-scheduledsend?label=release)](https://github.com/kenllyacosta/glpi-scheduledsend/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/kenllyacosta/glpi-scheduledsend/total)](https://github.com/kenllyacosta/glpi-scheduledsend/releases)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![GLPI 12.0.3](https://img.shields.io/badge/GLPI-12.0.3-blue)](docs/INSTALLATION.md)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](docs/INSTALLATION.md)
+[![Issues](https://img.shields.io/github/issues/kenllyacosta/glpi-scheduledsend)](https://github.com/kenllyacosta/glpi-scheduledsend/issues)
+[![Stars](https://img.shields.io/github/stars/kenllyacosta/glpi-scheduledsend?style=flat)](https://github.com/kenllyacosta/glpi-scheduledsend/stargazers)
+
 **1.1.0 · ASOTECH · Stable release**
 
 Schedule ticket and change follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
