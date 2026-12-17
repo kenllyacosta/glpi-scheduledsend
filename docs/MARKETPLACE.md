@@ -14,7 +14,7 @@ Reference: [GLPI plugin development tutorial](https://glpi-developer-documentati
 | Catalog description | `catalog/scheduledsend.xml` is prepared for submission (not submitted) with actual repository details, logo, English/Spanish/French descriptions, exact stable version and download URL. It is **not an active listing**. Add real sanitized screenshots and validate the raw XML and every URL before submission. |
 | Templates, permissions, code quality | Twig UI, session/native ACL and CSRF checks; PHPStan and PHPCS gates in CI. See [final QA](QA-1.1.0-FINAL.md) for RC2 and the final delta. Review against GLPI-specific coding standards, not only PSR-12. |
 | Native DB API | Runtime reads/writes generally use GLPI DBAL. Static schema DDL in Repository/EntitySettings and explicit row-locking SELECT FOR UPDATE statements in Repository::lockTicket and Mentions::lockActorRoles remain for review. GLPI requires framework database methods since version 11. See blocking item below. |
-| End-to-end QA | Complete native install/upgrade including Marketplace path, publication/notifications (especially approvals and mentions), recovery, privacy across entities, visual/theme/localization/accessibility, attachment negatives and verified clone restoration. |
+| End-to-end QA | RC2 native QA and isolated VMware acceptance reported in final QA; final-artifact link smoke, Marketplace install/update and formal localization/accessibility review remain separate. |
 | External approval | Not requested, not granted. |
 
 ### Database API gap

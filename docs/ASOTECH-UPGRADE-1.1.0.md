@@ -37,7 +37,7 @@ Compare the SHA printed by git to the successful stable release run. Stop if any
 cd "$GLPI"
 DB=$(sudo -u www-data php -r '
 require "vendor/autoload.php";
-$GLOBALS["kernel"] = new \\Glpi\\Kernel\\Kernel();
+$GLOBALS["kernel"] = new \Glpi\Kernel\Kernel();
 $GLOBALS["kernel"]->boot();
 global $DB;
 echo $DB->doQuery("SELECT DATABASE() AS db")->fetch_assoc()["db"];
@@ -62,7 +62,7 @@ Confirm production identity, review all pending/suspended/uncertain sends with t
 Confirm DB is glpi_db and actual config/data paths match the previously verified deployment. Use an approved coherent snapshot/backup and verified restore procedure, including external config, encryption keys and files. The following creates an additional private recoverable backup; secure the backup storage and check free space. Never publish it.
 
 ```bash
-test "$DB" = glpi_db
+test "$DB" = glpi_db || { echo "Unexpected database; stop."; exit 1; }
 BACKUP=$(sudo mktemp -d /root/scheduledsend-before-1.1.0.XXXXXX)
 echo "$BACKUP"
 sudo bash -s -- "$DB" "$BACKUP" <<'BACKUP_SCRIPT'

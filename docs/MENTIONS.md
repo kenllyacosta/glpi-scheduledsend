@@ -1,4 +1,4 @@
-# Native GLPI mentions (1.1.0 candidate)
+# Native GLPI mentions (1.1.0)
 
 ScheduledSend uses the GLPI 12.0.3 native rich-text user-mention autocomplete and canonical mention spans. It does not create a separate notification channel. The selected users are checked again when the author submits or edits, and in the preserved author context immediately before publication. Saving or editing does not invoke `UserMention::handleUserMentions` or create native notifications. Only native addition of the published item can raise GLPI's configured `user_mention` event.
 

@@ -1,4 +1,4 @@
-# Dashboard, bandeja y auditoría (1.1.0-rc.2)
+# Dashboard, bandeja y auditoría (1.1.0)
 
 - Menú **Plugins → Reportes de envíos programados**; requiere el derecho `READ` de ScheduledSend y sesión central de GLPI. El controlador GET vuelve a verificar derechos; el menú no constituye una autorización.
 - Por defecto, alcance **Mis envíos**, últimos 30 días de creación en UTC. Filtros por ID de envío, ID de ticket, ID de cambio, tipo de objeto (Ticket o Change), autor (en alcance global), entidad, tipo, estado y fecha; orden por antigüedad o fecha programada; 25 filas por página.
@@ -13,11 +13,11 @@
 ## Checklist de regresión en laboratorio
 
 1. Desde el checkout de fuentes, ejecutar `php tests/reports-rc.php` como prueba aislada de filtros, paginación, agregación, permisos simulados y CSV. No carga GLPI.
-2. Instalar el candidato; probar menú en claro/oscuro y EN/ES/FR. Confirmar acceso tras recargar sesión y cambio de perfil/entidad.
+2. Instalar el paquete final; probar menú en claro/oscuro y EN/ES/FR. Confirmar acceso tras recargar sesión y cambio de perfil/entidad.
 3. Iniciar como autor ordinario: obtener dashboard y CSV propios, intentar directamente `?scope=all` y `?mode=audit`; deben responder 403. Intentar filtrar IDs ajenos, entidades fuera de contexto y tickets no legibles: no aparecen filas/contadores.
 4. Super-Admin sin bits nuevos: misma denegación. Administrador con 2048/4096: comprobar que se limita a entidad activa/tickets legibles/derechos nativos de privacidad, incluso ante URLs manipuladas. Una tarea privada exige derecho nativo de tarea, no solo de seguimiento.
 5. Confirmar métricas con IDs conocidos y consultas de solo lectura y verificar que las exportaciones nunca contienen payload o archivos. Mover un ticket y un cambio de entidad, revocar acceso, eliminar y repetir consultas. Verificar dos objetos con el mismo ID y ACL opuestas, incluyendo privacidad y aprobaciones.
 6. Comprobar filtros inválidos, fechas fuera de rango, números no válidos, paginación y formatos CSV. Confirmar que ningún contenido comienza con fórmula interpretada por el programa de hoja de cálculo.
 7. Ensayo de carga representativa: revisar tiempos de respuesta y consultas. La implementación prioriza controles nativos por objeto sobre agregados SQL globales; para conjuntos grandes debe medirse en el entorno real.
 
-**Evidencia actual:** Ver QA-SUMMARY.md para el alcance previo de tickets. Los nuevos escenarios de Cambios, cruces de IDs y exportación tipada se incluyen en pruebas aisladas de 1.1.0-rc.2; falta validar en GitHub Actions y en el laboratorio real antes de declarar aprobación.
+**Evidencia actual:** Ver QA-SUMMARY.md para el alcance previo de tickets. Los nuevos escenarios de Cambios, cruces de IDs y exportación tipada se incluyen en pruebas aisladas de 1.1.0-rc.2; Los escenarios de cierre RC2 fueron aprobados en el laboratorio; consulta QA-1.1.0-FINAL.md y valida el paquete final en staging.

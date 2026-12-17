@@ -1,4 +1,4 @@
-# Public deferred attachments — RC candidate
+# Public deferred attachments — 1.1.0
 
 ## Scope and defaults
 
