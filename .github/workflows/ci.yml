@@ -91,9 +91,11 @@ jobs:
           coverage: none
       - name: Install exact native GLPI on disposable MariaDB (no production credentials)
         run: |
-          git clone --depth 1 --branch 12.0.3 https://github.com/glpi-project/glpi.git "$RUNNER_TEMP/glpi-native"
-          composer --working-dir="$RUNNER_TEMP/glpi-native" install --no-dev --no-interaction --prefer-dist --no-scripts
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/glpi-12.0.3.tgz" https://github.com/glpi-project/glpi/releases/download/12.0.3/glpi-12.0.3.tgz
+          mkdir "$RUNNER_TEMP/glpi-native"
+          tar -xzf "$RUNNER_TEMP/glpi-12.0.3.tgz" --strip-components=1 -C "$RUNNER_TEMP/glpi-native"
           cd "$RUNNER_TEMP/glpi-native"
+          test -f vendor/autoload.php
           php bin/console database:install --db-host=127.0.0.1 --db-port=3306 --db-name=scheduledsend_ci --db-user=scheduledsend_ci --db-password=scheduledsend-ci --no-telemetry --no-interaction
       - name: Real migration, historical rows, exact defaults and idempotence
         env:

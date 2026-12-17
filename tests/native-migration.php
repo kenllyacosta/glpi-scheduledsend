@@ -38,7 +38,7 @@ function nativeCheck(bool $condition, string $label): void
 function snapshot(string $table, ?array $columns = null): array
 {
     global $DB;
-    $criteria = ['FROM' => $table];
+    $criteria = ['FROM' => $table, 'ORDER' => $table === EntitySettings::TABLE ? 'entities_id' : 'id'];
     if ($columns !== null) {
         $criteria['SELECT'] = $columns;
     }
