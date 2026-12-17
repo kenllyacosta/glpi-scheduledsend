@@ -8,7 +8,7 @@
 | Author | ASOTECH |
 | License | GPL-3.0-or-later |
 | Repository | https://github.com/kenllyacosta/glpi-scheduledsend |
-| Stable release (verify after Actions) | https://github.com/kenllyacosta/glpi-scheduledsend/releases/tag/v1.1.0 |
+| Published stable release | https://github.com/kenllyacosta/glpi-scheduledsend/releases/tag/v1.1.0 |
 | Installable tar.gz | https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v1.1.0/scheduledsend-1.1.0.tar.gz |
 | SHA-256 | https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v1.1.0/scheduledsend-1.1.0.sha256 |
 | Catalog XML | https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/catalog/scheduledsend.xml |
@@ -29,7 +29,7 @@
 - Versioned release, installable archives and checksums from the successful GitHub Actions release job.
 - [Final QA summary](QA-1.1.0-FINAL.md), [installation](INSTALLATION.md), [administrator guide](ADMIN-GUIDE.md), [security](../SECURITY.md), [rollback](ROLLBACK.md).
 - Attach genuine sanitized screenshots from the isolated GLPI instance: Ticket and Change scheduling, mention picker, individual approval, per-entity settings, report and installed-plugin links. Do not include real users, addresses, customer tickets, tokens or private data. Screenshots are not fabricated or attached here.
-- Review GLPI-specific code standards and database API requirements. The native transaction locking reads in this release prevent publication/race hazards. Static SQL/DDL requires Teclib's review; do not claim compliance or remove safety locks to pass review. See [MARKETPLACE.md](MARKETPLACE.md).
+- Review GLPI-specific code standards and database API requirements. The native transaction locking reads in this release prevent publication/race hazards. The development candidate replaces upgrade DDL with native Migration. Initial CREATE and scoped locking reads require review; do not claim compliance or remove safety locks to pass review. See [MARKETPLACE.md](MARKETPLACE.md).
 
 ## Submission sequence
 
@@ -51,7 +51,7 @@ License: GPL-3.0-or-later. Native compatibility tested: GLPI 12.0.3.
 
 The release is built and verified via GitHub Actions, with native regression, isolation, notification parity, recovery and clone acceptance summarized in docs/QA-1.1.0-FINAL.md. Installation, upgrade, rollback and security documentation are provided.
 
-We would appreciate guidance on the supported native transaction-locking API and migration approach for the remaining database compliance review. The plugin currently uses scoped locking reads to maintain correct atomic publication and race protection. We will validate any required alternative before Marketplace distribution.
+We would appreciate guidance on the supported native transaction-locking API for the remaining database compliance review. The plugin currently uses scoped locking reads to maintain correct atomic publication and race protection. We will validate any required alternative before Marketplace distribution.
 
 Thank you,  
 ASOTECH

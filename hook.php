@@ -19,12 +19,12 @@ function plugin_scheduledsend_install(): bool
     $fresh = InstallDefaults::isFresh($hasScheduledTask);
     $privileged = $fresh ? InstallDefaults::privilegedProfiles() : [];
 
-    foreach (array_merge(Repository::schema(), Repository::migrations()) as $sql) {
+    foreach (Repository::schema() as $sql) {
         if ($DB->doQuery($sql) === false) {
             return false;
         }
     }
-    if (!EntitySettings::install()) {
+    if (!Repository::migrate() || !EntitySettings::install()) {
         return false;
     }
     // Grant native administrative profiles on genuinely fresh installs only.
