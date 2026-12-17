@@ -12,7 +12,16 @@ assert descriptor.read_bytes() == (catalog_dir / "scheduledsend.xml.template").r
 root = ET.parse(descriptor).getroot()
 setup = (root_dir / "setup.php").read_text()
 canonical = re.search(r"^const PLUGIN_SCHEDULEDSEND_VERSION = '([^']+)';$", setup, re.M).group(1)
-assert root.findtext("versions/version/num") == canonical
+# A candidate must never advertise an unpublished archive in the stable catalog.
+def version_tuple(value):
+    assert re.fullmatch(r"\d+\.\d+\.\d+", value)
+    return tuple(map(int, value.split(".")))
+
+latest = root.findtext("versions/version/num")
+if "-" in canonical:
+    assert version_tuple(latest) < version_tuple(canonical.split("-", 1)[0])
+else:
+    assert latest == canonical
 assert root.tag == "root"
 assert root.findtext("name") == "ScheduledSend"
 assert root.findtext("key") == "scheduledsend"
