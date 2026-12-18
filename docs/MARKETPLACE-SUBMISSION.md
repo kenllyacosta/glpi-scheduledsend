@@ -57,3 +57,35 @@ Thank you,
 ASOTECH
 
 Reference: https://glpi-developer-documentation.readthedocs.io/en/latest/plugins/tutorial.html#publishing-your-plugin
+
+
+## Planned joint submission — v1.1.1 (updated 2026-12-17)
+
+The maintainer intends to publish in the community **GLPI Plugins Catalog** and request inclusion in the integrated **GLPI Marketplace, on-premises**. These are sequential external review stages, not independent uploads or automatic approval. Cloud distribution may be considered separately if GLPI confirms eligibility, especially for the optional ClamAV service.
+
+- Candidate [functional QA](QA-1.1.1.md) is approved with the stated remaining manual checks. The current public descriptor still lists v1.1.0; do not add a v1.1.1 download URL before GitHub Actions publishes and verifies the actual stable assets.
+- Complete the remaining candidate acceptance, promote through reviewed version change and CI, then update the catalog XML to the verified stable release. Provide real, sanitized screenshots using [capture checklist](MARKETPLACE-SCREENSHOTS.md). Verify the descriptor and every linked asset.
+- Submit the raw descriptor through the Catalog registration/session at https://plugins.glpi-project.org/. After acceptance, record the public catalog entry URL and submit the integrated Marketplace review request to glpi@teclib.com.
+- Seek documented guidance or confirmation on the two transaction-scoped locking reads ([DB review](MARKETPLACE-DB-REVIEW.md)); never represent the current inventory as a GLPI exemption. Make the optional ClamAV requirement and exact GLPI 12.0.3 support explicit. On-premises is the proposed distribution scope, not a claim of Cloud certification.
+
+**Review request template — send only after the catalog listing is active and the stable URLs are verified**
+
+Subject: ScheduledSend v1.1.1 — GLPI Marketplace (on-premises) review
+
+Hello GLPI team,
+
+ASOTECH would like to request technical review of ScheduledSend, a community GPL-3.0-or-later plugin providing scheduled follow-ups, tasks, public solutions and individual approval requests for GLPI Tickets and Changes. It uses native public mentions, automatic actions and entity-scoped controls. Optional public attachments require ClamAV.
+
+Repository: https://github.com/kenllyacosta/glpi-scheduledsend  
+Catalog entry: [approved listing URL]  
+Release and asset checksums: [verified public v1.1.1 release URL]  
+Supported native version: GLPI 12.0.3; PHP >= 8.3.
+
+Our QA and CI results, installation/upgrade/rollback documentation and security policy are public in the repository. Add the reviewed screenshot links and final acceptance results before sending. We also request your guidance on the documented native transaction-locking API gap; database upgrades use GLPI Migration and two scoped locking reads remain to preserve atomicity and actor authorization.
+
+We would welcome advice on whether the optional antivirus integration is compatible with Cloud distribution; our initial request is for on-premises Marketplace review.
+
+Thank you,  
+ASOTECH
+
+Status: prepared only; no catalog entry, Marketplace approval or external email claimed.
