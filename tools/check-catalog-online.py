@@ -63,5 +63,5 @@ for version in xml.findall("versions/version"):
 for screenshot in xml.findall("screenshots/screenshot"):
     url = (screenshot.text or "").strip()
     data = fetch(url)
-    assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "invalid screenshot PNG"
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", "invalid screenshot PNG"
     print("PASS public screenshot:", url)
