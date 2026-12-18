@@ -22,10 +22,10 @@ final class Repository
                 `body` mediumtext NOT NULL,
                 `is_private` tinyint unsigned NOT NULL,
                 `state` varchar(16) NOT NULL,
-                `due_utc` datetime NOT NULL,
-                `created_utc` datetime NOT NULL,
-                `updated_utc` datetime NOT NULL,
-                `published_utc` datetime DEFAULT NULL,
+                `due_utc` timestamp NOT NULL,
+                `created_utc` timestamp NOT NULL,
+                `updated_utc` timestamp NOT NULL,
+                `published_utc` timestamp NULL DEFAULT NULL,
                 `ticket_date_mod` varchar(32) NOT NULL,
                 `last_followup_id` int unsigned NOT NULL DEFAULT 0,
                 `followup_id` int unsigned DEFAULT NULL,
@@ -41,14 +41,14 @@ final class Repository
                 `entities_id` int unsigned NOT NULL,
                 `users_id` int unsigned NOT NULL,
                 `event` varchar(32) NOT NULL,
-                `at_utc` datetime NOT NULL,
+                `at_utc` timestamp NOT NULL,
                 PRIMARY KEY (`id`), KEY `message` (`messages_id`,`id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
         ];
     }
     /**
      * Exact historical field definitions. Migration::addField supports complete
-     * definitions; keep DATETIME, unsigned types, widths and defaults unchanged.
+     * definitions; preserve unsigned types, widths and defaults; UTC dates use TIMESTAMP.
      *
      * @return array<string, string>
      */
@@ -58,7 +58,7 @@ final class Repository
             'body_format' => "varchar(8) NOT NULL DEFAULT 'text'",
             'schedule_zone' => "varchar(64) NOT NULL DEFAULT 'America/Santo_Domingo'",
             'reviewed_by' => 'int unsigned DEFAULT NULL',
-            'reviewed_utc' => 'datetime DEFAULT NULL',
+            'reviewed_utc' => 'timestamp NULL DEFAULT NULL',
             'reviewed_followup_id' => 'int unsigned DEFAULT NULL',
             'kind' => "varchar(16) NOT NULL DEFAULT 'followup'",
             'native_id' => 'int unsigned DEFAULT NULL',
@@ -69,7 +69,7 @@ final class Repository
             'change_policy' => "varchar(16) NOT NULL DEFAULT 'suspend'",
             'max_retries' => 'tinyint unsigned NOT NULL DEFAULT 0',
             'retry_delay' => 'int unsigned NOT NULL DEFAULT 60',
-            'next_attempt_utc' => 'datetime DEFAULT NULL',
+            'next_attempt_utc' => 'timestamp NULL DEFAULT NULL',
             'attachments' => 'mediumtext DEFAULT NULL',
             'attachments_summary' => 'text DEFAULT NULL',
             'itemtype' => "varchar(16) NOT NULL DEFAULT 'Ticket'",
@@ -110,7 +110,7 @@ final class Repository
                 return false;
             }
         }
-        return true;
+        return TimestampMigration::migrate();
     }
 
     /** A DB-session advisory lock spans the durable claim and the native publication. */
@@ -166,8 +166,7 @@ final class Repository
     }
     public function interrupted(int $ticket, int $entity, string $type = 'Ticket'): iterable
     {
-        global $DB;
-        return $DB->request([
+        return UtcDatabase::rows([
             'FROM' => self::TABLE,
             'SELECT' => [
                 'id','itemtype','tickets_id','changes_id','entities_id','users_id','is_private','kind','state','attempts',
@@ -181,26 +180,23 @@ final class Repository
     }
     public function interruptedOverview(array $entities): iterable
     {
-        global $DB;
         if (!$entities) {
             return [];
         }
-        return $DB->request(['FROM' => self::TABLE, 'SELECT' => ['id','itemtype','tickets_id','changes_id','entities_id','users_id','is_private','kind','state','updated_utc'],
+        return UtcDatabase::rows(['FROM' => self::TABLE, 'SELECT' => ['id','itemtype','tickets_id','changes_id','entities_id','users_id','is_private','kind','state','updated_utc'],
             'WHERE' => ['entities_id' => array_values($entities), 'state' => ['processing','failed']],
             'ORDER' => ['updated_utc','id'], 'LIMIT' => 100]);
     }
     public function find(int $id): ?array
     {
-        global $DB;
-        foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['id' => $id]]) as $row) {
+        foreach (UtcDatabase::rows(['FROM' => self::TABLE, 'WHERE' => ['id' => $id]]) as $row) {
             return $row;
         }
         return null;
     }
     public function listOwn(int $ticket, int $entity, int $user, int $offset = 0, string $type = 'Ticket'): iterable
     {
-        global $DB;
-        return $DB->request([
+        return UtcDatabase::rows([
             'FROM' => self::TABLE,
             'SELECT' => [
                 'id','itemtype','tickets_id','changes_id','entities_id','users_id','kind','state','is_private','due_utc','published_utc',
@@ -214,7 +210,6 @@ final class Repository
     }
     public function due(int $limit): array
     {
-        global $DB;
         $rows = [];
         $now = Policy::now();
         $where = [
@@ -225,7 +220,7 @@ final class Repository
             ],
         ];
         foreach (
-            $DB->request([
+            UtcDatabase::rows([
             'FROM' => self::TABLE, 'SELECT' => ['id','state','due_utc','next_attempt_utc'], 'WHERE' => $where,
             'ORDER' => ['due_utc', 'id'], 'LIMIT' => max(1, min(100, $limit)),
             ]) as $row
@@ -282,10 +277,12 @@ final class Repository
         $data['created_utc'] = $data['updated_utc'] = Policy::now();
         $DB->beginTransaction();
         try {
-            if (!$DB->insert(self::TABLE, $data)) {
-                throw new RuntimeException('Cannot insert message.');
-            }
-            $id = (int)$DB->insertId();
+            $id = UtcDatabase::run(static function () use ($DB, $data): int {
+                if (!$DB->insert(self::TABLE, $data)) {
+                    throw new RuntimeException('Cannot insert message.');
+                }
+                return (int)$DB->insertId();
+            });
             if ($id < 1) {
                 throw new RuntimeException('Cannot create message.');
             }
@@ -361,23 +358,25 @@ final class Repository
         if ($to !== 'retry_wait') {
             $fields['next_attempt_utc'] = null;
         }
-        if (
-            !$DB->update(
-                self::TABLE,
-                ['state' => $to, 'updated_utc' => Policy::now(), 'revision' => (int)$row['revision'] + 1] + $fields,
-                [
-                    'id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision'],
-                    // Include identity in the CAS predicate, even for malformed durable claims
-                    // that the worker must mark suspended without publishing.
-                    'itemtype' => (string)($row['itemtype'] ?? 'Ticket'),
-                    'tickets_id' => (int)($row['tickets_id'] ?? 0),
-                    'changes_id' => (int)($row['changes_id'] ?? 0),
-                ]
-            )
-        ) {
-            throw new RuntimeException('Cannot update message.');
-        }
-        $changed = $DB->getAffectedRows() === 1;
+        $changed = UtcDatabase::run(static function () use ($DB, $row, $to, $fields): bool {
+            if (
+                !$DB->update(
+                    self::TABLE,
+                    ['state' => $to, 'updated_utc' => Policy::now(), 'revision' => (int)$row['revision'] + 1] + $fields,
+                    [
+                        'id' => (int)$row['id'], 'state' => $row['state'], 'revision' => (int)$row['revision'],
+                        // Include identity in the CAS predicate, even for malformed durable claims
+                        // that the worker must mark suspended without publishing.
+                        'itemtype' => (string)($row['itemtype'] ?? 'Ticket'),
+                        'tickets_id' => (int)($row['tickets_id'] ?? 0),
+                        'changes_id' => (int)($row['changes_id'] ?? 0),
+                    ]
+                )
+            ) {
+                throw new RuntimeException('Cannot update message.');
+            }
+            return $DB->getAffectedRows() === 1;
+        });
         if ($changed) {
             $this->audit((int)$row['id'], (int)$row['entities_id'], $actor, $event);
         }
@@ -386,8 +385,10 @@ final class Repository
     private function audit(int $id, int $entity, int $actor, string $event): void
     {
         global $DB;
-        if (!$DB->insert(self::AUDIT, ['messages_id' => $id, 'entities_id' => $entity, 'users_id' => $actor, 'event' => $event, 'at_utc' => Policy::now()])) {
-            throw new RuntimeException('Cannot write audit event.');
-        }
+        UtcDatabase::run(static function () use ($DB, $id, $entity, $actor, $event): void {
+            if (!$DB->insert(self::AUDIT, ['messages_id' => $id, 'entities_id' => $entity, 'users_id' => $actor, 'event' => $event, 'at_utc' => Policy::now()])) {
+                throw new RuntimeException('Cannot write audit event.');
+            }
+        });
     }
 }

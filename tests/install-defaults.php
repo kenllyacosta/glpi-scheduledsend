@@ -19,6 +19,18 @@ const UPDATE = 2;
 const CREATE = 4;
 const DELETE = 8;
 
+// The native integration job exercises the actual DDL and session preflight.
+final class InstallUtcDatabase
+{
+    public static function assertCompatible(): void {}
+}
+final class InstallTimestampMigration
+{
+    public static function migrate(): bool { return true; }
+}
+class_alias(InstallUtcDatabase::class, \GlpiPlugin\Scheduledsend\UtcDatabase::class);
+class_alias(InstallTimestampMigration::class, \GlpiPlugin\Scheduledsend\TimestampMigration::class);
+
 final class InstallDatabase
 {
     public array $tables = [];
@@ -290,7 +302,7 @@ function taskDefaults(int $state): array
 const FULL_RIGHTS = 15375;
 const ALL_ZERO = [2 => 0, 3 => 0, 4 => 0, 7 => 0, 8 => 0, 9 => 0, 42 => 0];
 
-checkInstall(plugin_version_scheduledsend()['version'] === '1.1.1', 'release version');
+checkInstall(plugin_version_scheduledsend()['version'] === PLUGIN_SCHEDULEDSEND_VERSION, 'release version');
 checkInstall(InstallDefaults::allRights() === FULL_RIGHTS, 'all eight rights');
 $DB = new InstallDatabase();
 $nativeRights = $DB->rights;

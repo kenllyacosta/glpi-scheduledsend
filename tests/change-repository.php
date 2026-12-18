@@ -18,6 +18,18 @@ use GlpiPlugin\Scheduledsend\ItemRef;
 use GlpiPlugin\Scheduledsend\Repository;
 use GlpiPlugin\Scheduledsend\Recovery;
 
+// A real UTC scope is exercised against MariaDB in tests/native-migration.php.
+final class TestUtcDatabase
+{
+    public static function run(callable $callback): mixed { return $callback(); }
+    public static function rows(array $criteria): array
+    {
+        global $DB;
+        return $DB->request($criteria);
+    }
+}
+class_alias(TestUtcDatabase::class, \GlpiPlugin\Scheduledsend\UtcDatabase::class);
+
 final class ParentTestDatabase
 {
     public array $queries = [];

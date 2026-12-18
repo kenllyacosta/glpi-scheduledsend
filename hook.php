@@ -7,10 +7,13 @@ use GlpiPlugin\Scheduledsend\Worker;
 use GlpiPlugin\Scheduledsend\Access;
 use GlpiPlugin\Scheduledsend\EntitySettings;
 use GlpiPlugin\Scheduledsend\InstallDefaults;
+use GlpiPlugin\Scheduledsend\UtcDatabase;
 
 function plugin_scheduledsend_install(): bool
 {
     global $DB;
+
+    UtcDatabase::assertCompatible();
 
     // Classify the installation before creating any plugin table or right.
     // Even a partial historical installation is upgraded conservatively.
