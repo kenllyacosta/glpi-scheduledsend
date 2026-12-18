@@ -4,6 +4,8 @@ set -Eeuo pipefail
 umask 077
 [[ $UID = 0 && $# = 2 ]] || { echo "Usage: sudo bash $0 /absolute/path/scheduledsend-1.2.0-rc.1.tar.gz /absolute/path/scheduledsend-1.2.0-rc.1.sha256"; exit 1; }
 [[ $(hostname -s) = asotech-glpi-lab ]] || { echo 'Wrong host'; exit 1; }
+exec 9>/run/lock/scheduledsend-qa-120-upgrade.lock
+flock -n 9 || { echo "Otra actualizacion de LAB activa"; exit 1; }
 GLPI=/var/www/glpi
 DB=glpi_lab
 VERSION=1.2.0-rc.1
@@ -67,8 +69,11 @@ echo json_encode($tables, JSON_THROW_ON_ERROR), PHP_EOL;
 }
 check_isolation() {
     [[ $(systemctl is-active cron || true) = inactive ]]
-    ! pgrep -af '[p]hp.*(front/cron.php|task:run|scheduledsendpublish)' > "$EVIDENCE/active-workers.txt"
-    [[ $(sql -N -e "SELECT COUNT(*) FROM glpi_plugin_scheduledsend_messages WHERE state IN ('pending','processing','retry_wait')") = 0 ]]
+    if pgrep -af '[p]hp.*(front/cron.php|task:run|scheduledsendpublish)' > "$EVIDENCE/active-workers.txt"; then
+        echo "Worker activo; abortar." >&2
+        return 1
+    fi
+    [[ $(sql -N -e "SELECT COUNT(*) FROM glpi_plugin_scheduledsend_messages WHERE state IN ('pending','processing','retry_wait','failed')") = 0 ]]
     [[ $(sql -N -e "SELECT COUNT(*) FROM glpi_queuednotifications WHERE is_deleted=0 AND sent_time IS NULL") = 0 ]]
 }
 for service in apache2 mariadb; do systemctl is-active "$service"; done | tee "$EVIDENCE/services-before.txt"
@@ -83,6 +88,7 @@ echo "Baseline: $BASELINE"
 curl -fsS http://127.0.0.1:8025/api/v1/messages > "$EVIDENCE/mail-before.json"
 [[ -f "$GLPI/plugins/scheduledsend/setup.php" && ! -L "$GLPI/plugins/scheduledsend" && ! -e "$GLPI/marketplace/scheduledsend" ]]
 (cd "$GLPI/plugins/scheduledsend"; sha256sum -c RUNTIME-SHA256SUMS) > "$EVIDENCE/runtime-before.txt"
+grep -Fx "const PLUGIN_SCHEDULEDSEND_VERSION = '$BASELINE';" "$GLPI/plugins/scheduledsend/setup.php"
 # The expected digest comes from the same verified Actions artifact.
 expected=$(awk -v n="$(basename "$ARCHIVE")" '$2==n {print $1}' "$CHECKSUM")
 [[ $expected =~ ^[a-f0-9]{64}$ ]]
