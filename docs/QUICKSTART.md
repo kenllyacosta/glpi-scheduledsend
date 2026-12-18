@@ -1,6 +1,6 @@
 # User and administrator quickstart
 
-ScheduledSend 1.1.0 targets GLPI 12.0.3. This release must be verified in an isolated non-production GLPI instance before use with real tickets.
+ScheduledSend 1.1.1 targets GLPI 12.0.3. This release must be verified in an isolated non-production GLPI instance before use with real tickets.
 
 1. Back up GLPI database, files, config and previous plugin directory; stop the scheduler and use a maintenance window with no concurrent actors.
 2. Extract the runtime archive so the technical folder is `plugins/scheduledsend`. Do not uninstall an existing version first. Use GLPI plugin installation/activation with an authorized administrator. Verify the installed version and schema; old rows are preserved by additive migrations.

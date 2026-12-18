@@ -9,11 +9,11 @@ Reference: [GLPI plugin development tutorial](https://glpi-developer-documentati
 |---|---|
 | Public Git repository and open-source license | GitHub kenllyacosta/glpi-scheduledsend; GPL-3.0-or-later. |
 | Technical key and archive layout | `scheduledsend` key, `plugin_init_scheduledsend()` and single top-level `scheduledsend/` directory. CI verifies both exact runtime archives and SHA-256. |
-| Published stable download | v1.1.0 remains the published stable release; the new Marketplace workflow checks both published archive hashes, version and tar layout. Do not list an unreleased candidate or use GitHub's automatic source archive. |
+| Published stable download | The current descriptor remains on v1.1.0 during v1.1.1 promotion; after release verification, update it to v1.1.1. The Marketplace workflow checks both published archive hashes, version and tar layout. Do not list an unreleased candidate or use GitHub's automatic source archive. |
 | Compatibility constraint | Exact `12.0.3` only, matching the native prerequisites; verify against current maintained GLPI releases before approval. Do not claim broad GLPI 12 compatibility without testing. |
 | Catalog description | `catalog/scheduledsend.xml` is prepared for submission (not submitted) with actual repository details, logo, English/Spanish/French descriptions, exact stable version and download URL. It is **not an active listing**. Add real sanitized screenshots using [the capture checklist](MARKETPLACE-SCREENSHOTS.md) before submission. CI checks local XML and public links. |
 | Templates, permissions, code quality | Twig UI, session/native ACL and CSRF checks; PHPStan and PHPCS gates in CI. See [final QA](QA-1.1.0-FINAL.md) for RC2 and the final delta. Review against GLPI-specific coding standards, not only PSR-12. |
-| Native DB API | Runtime reads/writes use GLPI DBAL except explicit transaction-scoped locking reads. Upgrade fields and indexes use native Migration in the 1.1.1 candidate; initial static table CREATE and two locking reads remain for review. GLPI requires framework database methods since version 11. See blocking item below. |
+| Native DB API | Runtime reads/writes use GLPI DBAL except explicit transaction-scoped locking reads. Upgrade fields and indexes use native Migration in 1.1.1; initial static table CREATE and two locking reads remain for review. GLPI requires framework database methods since version 11. See blocking item below. |
 | End-to-end QA | RC2 native QA and isolated VMware acceptance reported in final QA; final-artifact link smoke, Marketplace install/update and formal localization/accessibility review remain separate. |
 | External approval | Not requested, not granted. |
 

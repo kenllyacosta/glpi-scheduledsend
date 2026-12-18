@@ -1,6 +1,6 @@
-# Installation and upgrade — v1.1.0 stable
+# Installation and upgrade — v1.1.1
 
-The tagged commands below install v1.1.0 after successful publication by GitHub Actions. See [final QA](QA-1.1.0-FINAL.md) and [ASOTECH controlled upgrade](ASOTECH-UPGRADE-1.1.0.md).
+The tagged commands below install v1.1.1 after successful publication by GitHub Actions. See [candidate QA](QA-1.1.1.md) and the [historical ASOTECH controlled upgrade example for v1.1.0](ASOTECH-UPGRADE-1.1.0.md).
 
 Target: GLPI 12.0.3, PHP 8.3 (DOM, fileinfo, mysqli), MariaDB 10.11. Commands below assume Ubuntu, GLPI at `/var/www/glpi`, web user `www-data` and an authorized administrator named `glpi`; adapt these after inspecting your instance. Use a trusted shell account. No changes to GLPI core.
 
@@ -21,7 +21,7 @@ If ScheduledSend already exists, **use the upgrade section, not the fresh-instal
 ## 2. Download verified release assets (recommended)
 
 ```bash
-VERSION=1.1.0
+VERSION=1.1.1
 BASE="https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v${VERSION}"
 WORKDIR=$(mktemp -d)
 (
@@ -46,7 +46,7 @@ Stop on any failure. Do not install GitHub's automatic **Source code** archive. 
 No ZIP or Composer is required for this route. Use a fresh working directory outside GLPI. Confirm the tag/commit against the successful GitHub release workflow before proceeding.
 
 ```bash
-VERSION=1.1.0
+VERSION=1.1.1
 WORKDIR=$(mktemp -d)
 (
     set -euo pipefail
@@ -55,7 +55,7 @@ WORKDIR=$(mktemp -d)
     git rev-parse HEAD
     sha256sum -c RUNTIME-SHA256SUMS
     mkdir "$WORKDIR/scheduledsend"
-    git archive HEAD setup.php hook.php src templates docs LICENSE README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md RELEASE-NOTES.md RUNTIME-SHA256SUMS |
+    git archive HEAD setup.php hook.php logo.png src templates docs LICENSE README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md RELEASE-NOTES.md RUNTIME-SHA256SUMS |
         tar -xf - -C "$WORKDIR/scheduledsend"
     cd "$WORKDIR/scheduledsend"
     sha256sum -c RUNTIME-SHA256SUMS
@@ -63,7 +63,7 @@ WORKDIR=$(mktemp -d)
 )
 ```
 
-For versions that include the new root `logo.png`, include it in the explicit `git archive` list above. The immutable v1.1.0 tag does not contain this root file. See [plugin branding](BRANDING.md).
+The root `logo.png` is included in the v1.1.1 runtime and manifest. The immutable v1.1.0 tag does not contain this root file. See [plugin branding](BRANDING.md).
 
 Do not copy a full Git checkout (including .git or developer tools) into the GLPI plugin directory. The two routes above both produce a verified runtime in `$WORKDIR/scheduledsend`.
 
@@ -126,7 +126,7 @@ SELECT state,COUNT(*) AS count FROM glpi_plugin_scheduledsend_messages GROUP BY 
 
 For initial acceptance, schedule a private follow-up in an internal synthetic ticket in an isolated environment, wait for the real scheduler, confirm one native follow-up, expected recipient privacy, one attempt and no early or duplicate publication. Check the actual email audience. Complete a verified restore and native integration regression before enabling production use.
 
-## 6. Upgrade from 1.1.0-rc.1/rc.2, 1.0.0, 0.9.0-rc.1 or the laboratory 0.1.1 baseline
+## 6. Upgrade from 1.1.1-rc.1, 1.1.0, 1.1.0-rc.1/rc.2, 1.0.0, 0.9.0-rc.1 or the laboratory 0.1.1 baseline
 
 Test the exact new package on a clone first and back up code, configuration, encryption keys, DB and documents. Schedule a controlled window, pause ScheduledSend and relevant concurrent writers, wait for active processes to finish, and resolve pending/processing/uncertain messages without blind requeue. Do not uninstall, delete data, or run schema-changing commands against an unknown version. Preserve historical digests, rights and cron settings before changes.
 
