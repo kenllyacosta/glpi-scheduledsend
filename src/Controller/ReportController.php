@@ -7,6 +7,7 @@ namespace GlpiPlugin\Scheduledsend\Controller;
 use Glpi\Controller\AbstractController;
 use GlpiPlugin\Scheduledsend\Access;
 use GlpiPlugin\Scheduledsend\I18n;
+use GlpiPlugin\Scheduledsend\Portal;
 use GlpiPlugin\Scheduledsend\ReportFilter;
 use GlpiPlugin\Scheduledsend\ReportLabels;
 use GlpiPlugin\Scheduledsend\Reports;
@@ -78,6 +79,9 @@ final class ReportController extends AbstractController
             ];
             return $this->render('@scheduledsend/reports.html.twig', [
                 'labels' => $labels,
+                'portal_tabs' => Portal::tabs(Session::getActiveEntity()),
+                'active_tab' => 'reports',
+                'portal_title' => I18n::t('ScheduledSend'),
                 'states' => $stateLabels,
                 'kinds' => $kindLabels,
                 'filters' => $filters,

@@ -1,0 +1,15 @@
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends 'layout/page_skeleton.html.twig' %}
+{% set title = portal_title %}
+{% block content %}
+<div class="d-flex flex-column gap-3 my-3">
+    {% include '@scheduledsend/portal_nav.html.twig' %}
+    {% if active_tab == 'general' %}
+        {% include '@scheduledsend/entity_settings.html.twig' with panel only %}
+    {% elseif active_tab == 'recovery' %}
+        {% include '@scheduledsend/recovery_overview.html.twig' with panel only %}
+    {% elseif active_tab == 'diagnostics' %}
+        {% include '@scheduledsend/cron_health.html.twig' with panel only %}
+    {% endif %}
+</div>
+{% endblock %}

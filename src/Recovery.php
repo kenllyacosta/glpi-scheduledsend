@@ -28,8 +28,16 @@ final class Recovery
     /** Metadata only, restricted by active entity and native parent visibility. */
     public static function renderOverview(): void
     {
+        $context = self::overviewContext();
+        if ($context !== null) {
+            TemplateRenderer::getInstance()->display('@scheduledsend/recovery_overview.html.twig', $context);
+        }
+    }
+
+    public static function overviewContext(): ?array
+    {
         if (!self::allowed()) {
-            return;
+            return null;
         }
         global $CFG_GLPI;
         $entities = array_filter(
@@ -54,10 +62,10 @@ final class Recovery
                 'state' => I18n::state($row['state']), 'updated' => $row['updated_utc'],
             ];
         }
-        TemplateRenderer::getInstance()->display('@scheduledsend/recovery_overview.html.twig', [
+        return [
             'rows' => $rows, 'title' => I18n::t('Interrupted sends'),
             'empty' => I18n::t('No interrupted sends'),
-        ]);
+        ];
     }
 
     /** A shared native table is not proof of a shared parent; IDs may overlap. */

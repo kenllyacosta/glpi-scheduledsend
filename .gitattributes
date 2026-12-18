@@ -10,3 +10,4 @@ RUNTIME-SHA256SUMS text eol=lf
 
 *.svg text eol=lf
 *.png binary
+*.js text eol=lf

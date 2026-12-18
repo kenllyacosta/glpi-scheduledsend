@@ -18,7 +18,7 @@
     {% endautoescape %}
 {% endmacro %}
 
-{% macro schedule_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing, can_request_approval, approval_right, entity, itemtype) %}
+{% macro content_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing, can_request_approval, approval_right, entity, itemtype) %}
     {% import 'components/form/fields_macros.html.twig' as fields %}
     {% autoescape 'html' %}
     <div class="row g-3">
@@ -35,18 +35,22 @@
             </select>
             {{ _self.error(errors, 'kind') }}
         </div>
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-6" data-ss-visibility>
             <label class="form-label" for="{{ prefix }}-visibility">{{ labels['Visibility'] }}</label>
             <select class="form-select{% if errors.private is defined %} is-invalid{% endif %}" name="private" id="{{ prefix }}-visibility">
                 <option value="1" {% if form.private == '1' %}selected{% endif %}>{{ labels['Private'] }}</option>
                 <option value="0" {% if form.private == '0' %}selected{% endif %}>{{ labels['Public'] }}</option>
             </select>
             {{ _self.error(errors, 'private') }}
-            <p class="form-hint mb-0">{{ labels['Solutions and approval requests must be public.'] }}</p>
+
+        </div>
+        <div class="col-12 col-md-6" data-ss-public hidden>
+            <div class="form-label">{{ labels['Visibility'] }}</div>
+            <div class="form-control-plaintext">{{ labels['Public only'] }}</div>
         </div>
         {% endif %}
         {% if not editing and can_request_approval %}
-        <div class="col-12">
+        <div class="col-12" data-ss-approver>
             {{ fields.dropdownField('User', 'approval_approver_id', form.approval_approver_id, labels['Approver'], {
                 'right': approval_right,
                 'entity': entity,
@@ -61,12 +65,23 @@
         </div>
         {% endif %}
         {% if not editing or form.kind == 'task' %}
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-4" data-ss-duration>
             <label class="form-label" for="{{ prefix }}-duration">{{ labels['Task duration (seconds)'] }}</label>
             <input class="form-control{% if errors.task_duration is defined %} is-invalid{% endif %}" type="number" name="task_duration" min="0" max="86400" step="1" id="{{ prefix }}-duration" value="{{ form.task_duration }}">
+            <output class="form-hint" data-ss-duration-preview aria-live="polite"></output>
             {{ _self.error(errors, 'task_duration') }}
         </div>
         {% endif %}
+    </div>
+    {% endautoescape %}
+{% endmacro %}
+
+{% macro schedule_fields(labels, prefix, ticket, form, errors, calendar_enabled, retry_limit, retry_delay, editing, can_request_approval, approval_right, entity, itemtype) %}
+    {% import 'components/form/fields_macros.html.twig' as fields %}
+    {% autoescape 'html' %}
+    <fieldset class="border-top pt-3 mt-3">
+    <legend class="h5">{{ labels['Scheduling'] }}</legend>
+    <div class="row g-3">
         <div class="col-12 col-md-4">
             <label class="form-label" for="{{ prefix }}-preset">{{ labels['Quick schedule'] }}</label>
             <select class="form-select{% if errors.preset is defined %} is-invalid{% endif %}" name="preset" id="{{ prefix }}-preset">
@@ -78,7 +93,7 @@
             </select>
             {{ _self.error(errors, 'preset') }}
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-4" data-ss-custom>
             <label class="form-label" for="{{ prefix }}-date">{{ labels['Date and time'] }}</label>
             <input class="form-control{% if errors.due is defined %} is-invalid{% endif %}" type="datetime-local" name="due" id="{{ prefix }}-date" value="{{ form.due }}">
             {{ _self.error(errors, 'due') }}
@@ -90,6 +105,16 @@
             <div class="form-hint" id="{{ prefix }}-zone-help">{{ labels['Choose an IANA time zone; the selected zone applies to the date and quick options.'] }}</div>
             {{ _self.error(errors, 'zone') }}
         </div>
+    </div>
+    <div class="mt-3" data-ss-summary>
+        <strong>{{ labels['Scheduling summary'] }}:</strong>
+        <output data-ss-output aria-live="polite"></output>
+        <div class="form-hint" data-ss-preset-hint>{{ labels['The exact date is calculated by the server when you schedule.'] }}</div>
+    </div>
+    </fieldset>
+    <details class="border rounded p-3 mt-3"{% if errors.change_policy is defined or errors.max_retries is defined or errors.retry_delay is defined or errors.kind is defined %} open{% endif %}>
+        <summary class="fw-semibold">{{ labels['Advanced settings'] }}</summary>
+        <div class="row g-3 mt-1">
         <div class="col-12 col-md-4">
             <label class="form-label" for="{{ prefix }}-change">{{ labels['Item changes'] }}</label>
             <select class="form-select{% if errors.change_policy is defined %} is-invalid{% endif %}" name="change_policy" id="{{ prefix }}-change">
@@ -115,6 +140,37 @@
             {{ _self.error(errors, 'retry_delay') }}
         </div>
         <div class="col-12"><p class="form-hint mb-0">{{ labels['Retries apply only to proven transient failures before publication.'] }}</p></div>
+    </div>
+    </details>
+    {% endautoescape %}
+{% endmacro %}
+
+{% macro message_editor(prefix, form, errors, labels, mention_options, entity, editing) %}
+    {% import 'components/form/fields_macros.html.twig' as fields %}
+    {% autoescape 'html' %}
+    {% set can_mention = mention_options.enabled and form.private == '0' and form.kind in ['followup','task','solution'] %}
+    {% set modes = editing or not mention_options.enabled ? [can_mention ? 'mentions' : 'plain'] : ['plain','mentions'] %}
+    <div class="mt-3" data-ss-message>
+        {% for mode in modes %}
+            {% set selected = (mode == 'mentions') == can_mention %}
+            <fieldset data-ss-editor="{{ mode }}"{% if not selected %} hidden disabled{% endif %}>
+                {{ fields.textareaField('body', form.body, labels['Message'], {
+                    'id': prefix ~ '-editor-' ~ mode,
+                    'enable_richtext': true,
+                    'enable_fileupload': false,
+                    'enable_images': false,
+                    'mention_options': mode == 'mentions' ? mention_options : {'enabled': false, 'full': false, 'users': []},
+                    'entities_id': entity,
+                    'full_width': true,
+                    'rows': editing ? 3 : 5
+                }) }}
+                {% if mode == 'mentions' %}
+                    <p class="form-hint">{{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.'] }}</p>
+                {% endif %}
+            </fieldset>
+        {% endfor %}
+        <p data-ss-mention-note hidden class="form-hint">{{ labels['Changing to a private message or approval removes mention links but retains their text.'] }}</p>
+        {{ _self.error(errors, 'body') }}
     </div>
     {% endautoescape %}
 {% endmacro %}
@@ -167,6 +223,9 @@
 
 {% autoescape 'html' %}
 <div class="d-flex flex-column gap-3">
+    <div class="d-flex justify-content-end">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ portal_url }}"><i class="ti ti-settings me-1" aria-hidden="true"></i>{{ labels['Open ScheduledSend'] }}</a>
+    </div>
     <datalist id="ss-zones-{{ itemtype }}-{{ ticket }}">
         {% for zone in zones %}<option value="{{ zone }}"></option>{% endfor %}
     </datalist>
@@ -176,7 +235,7 @@
                 <h3 class="card-title"><i class="ti ti-clock me-2" aria-hidden="true"></i>{{ labels['Schedule a publication'] }}</h3>
             </header>
             <div class="card-body">
-                <form method="post" action="{{ action_url }}" enctype="multipart/form-data">
+                <form method="post" action="{{ action_url }}" enctype="multipart/form-data" data-ss-schedule>
                     <input type="hidden" name="action" value="create">
                     <input type="hidden" name="ss_token" value="{{ token }}">
                     <input type="hidden" name="create_nonce" value="{{ create_nonce }}">
@@ -185,30 +244,18 @@
                     <input type="hidden" name="body_format" value="html">
                     <p class="text-muted">{{ labels['The message remains private to its authorized author until publication.'] }}</p>
                     {{ _self.summary(labels, create_errors) }}
-                    {{ fields.textareaField('body', create_form.body, labels['Message'], {
-                        'id': 'ss-create-editor-' ~ itemtype ~ '-' ~ ticket,
-                        'enable_richtext': true,
-                        'enable_fileupload': false,
-                        'enable_images': false,
-                        'mention_options': mention_options,
-                        'entities_id': entity,
-                        'full_width': true,
-                        'rows': 5
-                    }) }}
-                    {{ _self.error(create_errors, 'body') }}
-                    <p class="form-hint mt-2">{{ labels['Embedded images are not supported.'] }} {{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.'] }}</p>
-                    {{ _self.schedule_fields(labels, 'ss-create-' ~ itemtype ~ '-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false, can_request_approval, approval_right, entity, itemtype) }}
+                    {{ _self.content_fields(labels, 'ss-create-' ~ itemtype ~ '-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false, can_request_approval, approval_right, entity, itemtype) }}
+                    {{ _self.message_editor('ss-create-' ~ itemtype ~ '-' ~ ticket, create_form, create_errors, labels, mention_options, entity, false) }}
                     {% if can_attach %}
-                        <div class="mt-3">
+                        <div class="mt-3" data-ss-attachments>
                             <label class="form-label" for="ss-create-attachments-{{ itemtype }}-{{ ticket }}">{{ labels['Attachments'] }}</label>
                             <input type="file" id="ss-create-attachments-{{ itemtype }}-{{ ticket }}" class="form-control{% if create_errors.attachments is defined %} is-invalid{% endif %}" name="attachments[]" multiple accept=".pdf,.txt,.png,.jpg,.jpeg">
                             <p class="form-hint">{{ labels['Attachments are available only for public messages.'] }} {{ labels['Up to 2 files, 2 MB total; PDF, text, PNG or JPEG. Files are linked at publication. Email attachments follow native behavior.'] }}</p>
                             {{ _self.error(create_errors, 'attachments') }}
                         </div>
-                    {% else %}
-                        <p class="form-hint mt-2">{{ labels['Attachments are disabled or the local scanner is unavailable.'] }}</p>
                     {% endif %}
-                    <div class="mt-3">
+                    {{ _self.schedule_fields(labels, 'ss-create-' ~ itemtype ~ '-' ~ ticket, ticket, create_form, create_errors, calendar_enabled, retry_limit, retry_delay, false, can_request_approval, approval_right, entity, itemtype) }}
+                    <div class="mt-3 d-flex justify-content-end">
                         <button class="btn btn-primary" type="submit"><i class="ti ti-clock me-1" aria-hidden="true"></i>{{ labels['Schedule send'] }}</button>
                     </div>
                 </form>
@@ -246,7 +293,9 @@
                             </div>
                         {% endif %}
                         {% if row.can_edit %}
-                            <form method="post" action="{{ action_url }}" class="mt-3">
+                            <details class="mt-3"{% if row.errors is not empty %} open{% endif %}>
+                            <summary class="fw-semibold">{{ labels['Edit and reschedule'] }}</summary>
+                            <form method="post" action="{{ action_url }}" class="mt-3" data-ss-schedule data-ss-kind="{{ row.form.kind }}" data-ss-private="{{ row.form.private }}">
                                 <input type="hidden" name="action" value="edit">
                                 <input type="hidden" name="ss_token" value="{{ token }}">
                                 <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -254,23 +303,13 @@
                                 <input type="hidden" name="id" value="{{ row.id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
                                 <input type="hidden" name="body_format" value="html">
-                                <h4 class="h5">{{ labels['Edit and reschedule'] }}</h4>
                                 {{ _self.summary(labels, row.errors) }}
-                                {{ fields.textareaField('body', row.form.body, labels['Message'], {
-                                    'id': 'ss-edit-editor-' ~ row.id,
-                                    'enable_richtext': true,
-                                    'enable_fileupload': false,
-                                    'enable_images': false,
-                                    'mention_options': mention_options,
-                                    'entities_id': entity,
-                                    'full_width': true,
-                                    'rows': 3
-                                }) }}
-                                {{ _self.error(row.errors, 'body') }}
-                                <p class="form-hint">{{ labels['@mentions are available only in public follow-ups, tasks and solutions, for existing authorized item actors.'] }}</p>
+                                {{ _self.message_editor('ss-edit-' ~ row.id, row.form, row.errors, labels, mention_options, entity, true) }}
+                                {{ _self.content_fields(labels, 'ss-edit-' ~ row.id, ticket, row.form, row.errors, calendar_enabled, retry_limit, retry_delay, true, false, '', entity, itemtype) }}
                                 {{ _self.schedule_fields(labels, 'ss-edit-' ~ row.id, ticket, row.form, row.errors, calendar_enabled, retry_limit, retry_delay, true, false, '', entity, itemtype) }}
                                 <div class="mt-3"><button class="btn btn-outline-primary" type="submit">{{ labels['Save changes'] }}</button></div>
                             </form>
+                            </details>
                         {% elseif row.body_html != '' %}
                             {# Only Content::render() provides this server-sanitized preview. #}
                             <div class="border rounded p-3 mt-3 text-break overflow-auto">{{ row.body_html|raw }}</div>

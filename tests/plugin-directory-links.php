@@ -1,9 +1,8 @@
 <?php
 
 /** SPDX-License-Identifier: GPL-3.0-or-later
- * Isolated configuration-link contract; no native DB or session writes.
+ * Isolated native navigation and authorization contract; no DB/session writes.
  */
-
 declare(strict_types=1);
 
 namespace Glpi\Plugin {
@@ -11,15 +10,14 @@ namespace Glpi\Plugin {
     {
         public const CONFIG_PAGE = 'config_page';
         public const MENU_TOADD = 'menu_toadd';
+        public const ADD_JAVASCRIPT = 'add_javascript';
     }
-}
-namespace Glpi\Controller {
-    abstract class AbstractController {}
 }
 namespace Symfony\Component\HttpFoundation {
     class Response
     {
-        public function __construct(public string $content = '', public int $status = 200) {}
+        public array $context = [];
+        public function __construct(public string $content = '', public int $status = 200, public array $headers = []) {}
     }
     class RedirectResponse extends Response
     {
@@ -28,26 +26,68 @@ namespace Symfony\Component\HttpFoundation {
             parent::__construct('', $status);
         }
     }
+    class Request
+    {
+        public object $query;
+        public function __construct(array $values = [])
+        {
+            $this->query = new class ($values) {
+                public function __construct(private array $values) {}
+                public function get($name, $default = null) { return $this->values[$name] ?? $default; }
+            };
+        }
+    }
+}
+namespace Glpi\Controller {
+    abstract class AbstractController
+    {
+        protected function render($template, $context, $response)
+        {
+            $response->content = $template;
+            $response->context = $context;
+            return $response;
+        }
+    }
 }
 namespace GlpiPlugin\Scheduledsend {
-    class EntityTab {}
+    class Access
+    {
+        public static bool $read = false;
+        public static bool $admin = false;
+        public static function allowed(int $right): bool { return $right === READ && self::$read; }
+        public static function admin(): bool { return self::$admin; }
+    }
     class EntitySettings
     {
         public static int $allowed = -1;
-        public static function canManage(int $entity): bool
-        {
-            return $entity === self::$allowed;
-        }
+        public static function canManage(int $entity): bool { return $entity === self::$allowed; }
+    }
+    class EntityTab
+    {
+        public static function settingsContext(int $entity, bool $portal): array { return compact('entity', 'portal'); }
+    }
+    class Recovery
+    {
+        public static bool $review = false;
+        public static function allowed(): bool { return Access::$admin && Access::$read && self::$review; }
+        public static function overviewContext(): ?array { return self::allowed() ? ['rows' => []] : null; }
+    }
+    class CronHealth
+    {
+        public static function context(): ?array { return Access::$admin ? ['state' => 'Scheduled'] : null; }
+    }
+    class I18n
+    {
+        public static function t(string $value): string { return $value; }
     }
 }
 namespace {
     use Glpi\Plugin\Hooks;
+    use GlpiPlugin\Scheduledsend\{Access, EntitySettings, Portal, Recovery};
     use GlpiPlugin\Scheduledsend\Controller\ConfigController;
-    use GlpiPlugin\Scheduledsend\EntitySettings;
-    use GlpiPlugin\Scheduledsend\EntityTab;
-    use Symfony\Component\HttpFoundation\RedirectResponse;
+    use Symfony\Component\HttpFoundation\{Request, RedirectResponse};
 
-    class Entity {}
+    define('READ', 1);
     class Plugin
     {
         public static bool $active = false;
@@ -61,21 +101,13 @@ namespace {
     {
         public static int $entity = 0;
         public static bool $loggedIn = true;
-        public static array $tabs = [];
         public static function checkLoginUser(): void
         {
             if (!self::$loggedIn) {
                 throw new \RuntimeException('login required');
             }
         }
-        public static function getActiveEntity(): int
-        {
-            return self::$entity;
-        }
-        public static function setActiveTab(string $itemtype, string $tab): void
-        {
-            self::$tabs[] = [$itemtype, $tab];
-        }
+        public static function getActiveEntity(): int { return self::$entity; }
     }
     function checkLink(bool $ok, string $name): void
     {
@@ -86,37 +118,46 @@ namespace {
     }
 
     require dirname(__DIR__) . '/setup.php';
+    require dirname(__DIR__) . '/src/Portal.php';
     require dirname(__DIR__) . '/src/Controller/ConfigController.php';
     checkLink(plugin_version_scheduledsend()['homepage'] === 'https://github.com/kenllyacosta/glpi-scheduledsend', 'repository homepage');
     $PLUGIN_HOOKS = [];
     plugin_init_scheduledsend();
-    checkLink(!isset($PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['scheduledsend']), 'inactive plugin does not expose configuration hook');
+    checkLink(!isset($PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['scheduledsend']) && !isset($PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['scheduledsend']), 'inactive configuration and JS');
     Plugin::$active = true;
     plugin_init_scheduledsend();
     checkLink($PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['scheduledsend'] === 'config', 'active configuration hook');
+    checkLink($PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['scheduledsend'] === ['js/schedule.js'], 'native JS asset');
+    checkLink(!isset($PLUGIN_HOOKS[Hooks::MENU_TOADD]['scheduledsend']), 'no plugin sidebar');
     $controller = new ConfigController();
     $route = (new \ReflectionMethod($controller, '__invoke'))->getAttributes();
-    checkLink(count($route) === 1 && $route[0]->getName() === 'Symfony\\Component\\Routing\\Attribute\\Route'
-        && $route[0]->getArguments() === ['/config', 'name' => 'scheduledsend_config', 'methods' => ['GET']], 'read-only route');
+    checkLink(count($route) === 1 && $route[0]->getArguments() === ['/config', 'name' => 'scheduledsend_config', 'methods' => ['GET']], 'read-only config route');
     foreach (['' => 0, '/glpi' => 17] as $prefix => $entity) {
         $CFG_GLPI = ['root_doc' => $prefix];
-        Session::$entity = $entity;
-        Session::$tabs = [];
-        EntitySettings::$allowed = $entity;
-        $_GET = ['id' => 999];
-        $response = $controller();
-        checkLink($response instanceof RedirectResponse && $response->status === 303
-            && $response->target === $prefix . '/front/entity.form.php?id=' . $entity, 'authorized active entity and prefix ' . $prefix);
-        checkLink(Session::$tabs === [[Entity::class, EntityTab::class . '$1']], 'native tab selected');
+        Session::$entity = EntitySettings::$allowed = $entity;
+        Access::$read = Access::$admin = Recovery::$review = true;
+        $response = $controller(new Request(['id' => 999]));
+        checkLink($response->status === 200 && $response->context['panel'] === ['entity' => $entity, 'portal' => true], 'current entity, ignores forged id ' . $prefix);
+        checkLink(array_keys($response->context['portal_tabs']) === ['general','reports','recovery','diagnostics'], 'admin tabs');
+        checkLink($response->headers['Cache-Control'] === 'no-store, private', 'private cache policy');
+        checkLink($controller(new Request(['tab' => 'diagnostics']))->status === 200, 'admin diagnostics');
+        checkLink($controller(new Request(['tab' => 'recovery']))->status === 200, 'admin recovery');
+        EntitySettings::$allowed = -1;
+        Access::$admin = false;
+        $response = $controller(new Request());
+        checkLink($response instanceof RedirectResponse && $response->status === 303 && $response->target === $prefix . '/plugins/scheduledsend/report', 'report-only default and legacy URL');
+        checkLink(array_keys(Portal::tabs($entity)) === ['reports'], 'report-only tab');
+        foreach (['general','recovery','diagnostics','unknown'] as $tab) {
+            checkLink($controller(new Request(['tab' => $tab]))->status === 403, 'report-only denied ' . $tab);
+        }
+        Access::$read = false;
+        checkLink($controller(new Request())->status === 403, 'no authorized tabs');
     }
-    Session::$tabs = [];
-    EntitySettings::$allowed = 18;
-    checkLink($controller()->status === 403 && Session::$tabs === [], 'foreign or unauthorized entity denied without tab mutation');
     Session::$loggedIn = false;
     try {
-        $controller();
+        $controller(new Request());
         throw new \LogicException('Anonymous request did not require login');
     } catch (\RuntimeException $e) {
-        checkLink($e->getMessage() === 'login required' && Session::$tabs === [], 'anonymous request requires login');
+        checkLink($e->getMessage() === 'login required', 'anonymous login required');
     }
 }

@@ -28,6 +28,9 @@ final class SettingsController extends AbstractController
         } catch (\Throwable) {
             Session::addMessageAfterRedirect(ReleaseLabels::get('Settings rejected. Check values and permissions.'), false, ERROR);
         }
+        if (($_POST['return_to'] ?? null) === 'portal' && $entity === Session::getActiveEntity()) {
+            return new RedirectResponse($CFG_GLPI['root_doc'] . '/plugins/scheduledsend/config?tab=general', 303);
+        }
         return new RedirectResponse($CFG_GLPI['root_doc'] . '/front/entity.form.php?id=' . $entity, 303);
     }
 }

@@ -52,11 +52,17 @@ final class ProfileTab extends CommonDBTM
             EntitySettings::MANAGE => 'Manage entity settings',
             ] as $bit => $label
         ) {
-            $entries[] = ['bit' => $bit, 'label' => ReleaseLabels::get($label), 'checked' => (bool)($rights & $bit)];
+            $group = match ($bit) {
+                Reports::VIEW_ALL, Reports::AUDIT => 'Reports',
+                Access::RECOVER, EntitySettings::MANAGE => 'Administration',
+                default => 'Publication',
+            };
+            $entries[I18n::t($group)][] = ['bit' => $bit, 'label' => ReleaseLabels::get($label), 'checked' => (bool)($rights & $bit)];
         }
         TemplateRenderer::getInstance()->display('@scheduledsend/profile_settings.html.twig', [
             'central' => $item->fields['interface'] === 'central',
-            'entries' => $entries,
+            'groups' => $entries,
+            'portal_tabs' => Portal::tabs(\Session::getActiveEntity()),
             'profile_id' => (int)$item->getID(),
             'action_url' => Forms::url(),
             'token' => Forms::token(),
@@ -64,12 +70,6 @@ final class ProfileTab extends CommonDBTM
             'not_central' => I18n::t('Only central-interface profiles are supported.'),
             'save' => I18n::t('Save permissions'),
         ]);
-        if ($item->fields['interface'] !== 'central') {
-            return true;
-        }
-
-        CronHealth::render();
-        Recovery::renderOverview();
         return true;
     }
 }

@@ -10,14 +10,28 @@
                     <input type="hidden" name="action" value="profile">
                     <input type="hidden" name="ss_token" value="{{ token }}">
                     <input type="hidden" name="profile" value="{{ profile_id }}">
-                    {% for entry in entries %}
+                    <div class="row g-3">
+                    {% for group, entries in groups %}
+                    <fieldset class="col-12 col-lg-4">
+                        <legend class="h5">{{ group }}</legend>
+                        {% for entry in entries %}
                         <label class="form-check mb-2">
                             <input class="form-check-input" type="checkbox" name="right_{{ entry.bit }}" value="1" {% if entry.checked %}checked{% endif %}>
                             <span class="form-check-label">{{ entry.label }}</span>
                         </label>
+                        {% endfor %}
+                    </fieldset>
                     {% endfor %}
+                    </div>
                     <button type="submit" class="btn btn-primary mt-3">{{ save }}</button>
                 </form>
+                {% if portal_tabs is not empty %}
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        {% for tab in portal_tabs %}
+                            <a class="btn btn-outline-secondary btn-sm" href="{{ tab.url }}"><i class="{{ tab.icon }} me-1" aria-hidden="true"></i>{{ tab.label }}</a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
             </div>
         </section>
     {% endif %}

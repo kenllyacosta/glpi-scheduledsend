@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0-rc.1 — candidate (LAB only)
+
+- Reorganize Ticket and Change creation/edit forms by content, scheduling and advanced settings; conditional public visibility, duration, approver, attachments and mention editor.
+- Display the selected local date/preset and IANA zone; exact due time remains server-calculated. Show task duration in HH:MM:SS alongside the canonical validated seconds.
+- Add a permission-aware ScheduledSend configuration portal with Configuration, Reports, Reconciliation and Cron status; remove sidebar report registration, retain native entity/profile tabs and legacy report/CSV URLs.
+- Group settings and rights, collapse editable scheduled-item details, preserve existing entity defaults and all server-side policies.
+- No schema, rights, worker or UTC semantics changes. Requires native LAB visual and functional acceptance before merge or promotion.
+
 ## 1.1.2
 
 - Convert exactly seven plugin-owned UTC DATETIME columns to TIMESTAMP using native GLPI Migration.

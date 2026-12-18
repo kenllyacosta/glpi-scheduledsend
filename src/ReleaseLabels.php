@@ -37,7 +37,7 @@ final class ReleaseLabels
     }
     public static function settings(): array
     {
-        $keys = array_keys(self::LABELS);
+        $keys = array_merge(array_keys(self::LABELS), ['Scheduling', 'Privacy and attachments', 'Retry policy', 'Entity settings apply only to this entity.']);
         return array_combine($keys, array_map([self::class, 'get'], $keys));
     }
 }

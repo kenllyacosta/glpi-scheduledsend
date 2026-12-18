@@ -4,29 +4,44 @@
 
 namespace GlpiPlugin\Scheduledsend\Controller;
 
-use Entity;
 use Glpi\Controller\AbstractController;
-use GlpiPlugin\Scheduledsend\EntitySettings;
-use GlpiPlugin\Scheduledsend\EntityTab;
+use GlpiPlugin\Scheduledsend\{CronHealth, EntityTab, I18n, Portal, Recovery};
 use Session;
-use Symfony\Component\HttpFoundation\{RedirectResponse, Response};
+use Symfony\Component\HttpFoundation\{RedirectResponse, Request, Response};
 use Symfony\Component\Routing\Attribute\Route;
 
 final class ConfigController extends AbstractController
 {
     #[Route('/config', name: 'scheduledsend_config', methods: ['GET'])]
-    public function __invoke(): Response
+    public function __invoke(Request $request): Response
     {
-        global $CFG_GLPI;
-
         Session::checkLoginUser();
         $entity = Session::getActiveEntity();
-        if (!EntitySettings::canManage($entity)) {
+        $tabs = Portal::tabs($entity);
+        if ($tabs === []) {
             return new Response('Forbidden', 403);
         }
-
-        // Reuse the existing native Entity tab instead of duplicating configuration.
-        Session::setActiveTab(Entity::class, EntityTab::class . '$1');
-        return new RedirectResponse($CFG_GLPI['root_doc'] . '/front/entity.form.php?id=' . $entity, 303);
+        $tab = $request->query->get('tab', array_key_first($tabs));
+        if (!is_string($tab) || !isset($tabs[$tab])) {
+            return new Response('Forbidden', 403);
+        }
+        if ($tab === 'reports') {
+            return new RedirectResponse($tabs[$tab]['url'], 303);
+        }
+        $context = match ($tab) {
+            'general' => EntityTab::settingsContext($entity, true),
+            'recovery' => Recovery::overviewContext(),
+            'diagnostics' => CronHealth::context(),
+            default => null,
+        };
+        if ($context === null) {
+            return new Response('Forbidden', 403);
+        }
+        return $this->render('@scheduledsend/portal.html.twig', [
+            'portal_title' => I18n::t('ScheduledSend'),
+            'portal_tabs' => $tabs,
+            'active_tab' => $tab,
+            'panel' => $context,
+        ], new Response('', 200, ['Cache-Control' => 'no-store, private']));
     }
 }
