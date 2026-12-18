@@ -93,12 +93,13 @@ final class TimestampMigration
             $cursor = 0;
             do {
                 $count = 0;
-                foreach ($DB->request([
+                $batch = $DB->request([
                     'FROM' => $table,
                     'WHERE' => ['id' => ['>', $cursor]],
                     'ORDER' => ['id'],
                     'LIMIT' => 200,
-                ]) as $row) {
+                ]);
+                foreach ($batch as $row) {
                     ++$count;
                     $cursor = (int)$row['id'];
                     foreach ($columns as $column => $nullable) {

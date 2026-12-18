@@ -122,6 +122,11 @@ foreach (TimestampMigration::COLUMNS as $table => $columns) {
     }
 }
 nativeCheck(zone() === '-04:00', 'original timezone restored after migration');
+$incompatible = [];
+foreach ($DB->getTzIncompatibleTables(false) as $table) {
+    $incompatible[] = $table['TABLE_NAME'];
+}
+nativeCheck(!array_intersect(array_keys(TimestampMigration::COLUMNS), $incompatible), 'native GLPI detector clears plugin tables');
 $repository = new Repository();
 nativeCheck($repository->find(1)['due_utc'] === $legacy['due_utc'], 'repository returns UTC, not local time');
 nativeCheck(zone() === '-04:00', 'original timezone restored after repository read');
@@ -146,6 +151,14 @@ nativeCheck(zone() === '-04:00', 'zone restored after transaction and audit');
 $history = UtcDatabase::rows(['FROM' => Repository::AUDIT, 'WHERE' => ['messages_id' => 4]]);
 nativeCheck(count($history) === 1 && abs(strtotime($history[0]['at_utc'] . ' UTC') - time()) < 15,
     'audit timestamp UTC');
+$newDraft = $future;
+unset($newDraft['id'], $newDraft['published_utc'], $newDraft['reviewed_utc']);
+$newID = $repository->create($newDraft);
+$newRow = $repository->find($newID);
+nativeCheck($newID > 4 && $newRow['due_utc'] === $future['due_utc']
+    && abs(strtotime($newRow['created_utc'] . ' UTC') - time()) < 15, 'native create ID and UTC values');
+nativeCheck(zone() === '-04:00', 'zone restored after message creation');
+nativeCheck($repository->transition($newRow, 'cancelled', [], 2, 'cancelled'), 'synthetic created draft cancelled');
 $oldAudit = UtcDatabase::run(fn() => snapshot(Repository::AUDIT));
 $schema = $DB->listFields(Repository::TABLE, false);
 $rows = UtcDatabase::run(fn() => snapshot(Repository::TABLE));

@@ -302,7 +302,7 @@ function taskDefaults(int $state): array
 const FULL_RIGHTS = 15375;
 const ALL_ZERO = [2 => 0, 3 => 0, 4 => 0, 7 => 0, 8 => 0, 9 => 0, 42 => 0];
 
-checkInstall(plugin_version_scheduledsend()['version'] === '1.1.1', 'release version');
+checkInstall(plugin_version_scheduledsend()['version'] === PLUGIN_SCHEDULEDSEND_VERSION, 'release version');
 checkInstall(InstallDefaults::allRights() === FULL_RIGHTS, 'all eight rights');
 $DB = new InstallDatabase();
 $nativeRights = $DB->rights;

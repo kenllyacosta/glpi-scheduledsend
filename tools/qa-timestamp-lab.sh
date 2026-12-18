@@ -51,6 +51,20 @@ columns() {
     AND COLUMN_NAME IN ('due_utc','created_utc','updated_utc','published_utc','reviewed_utc','next_attempt_utc','at_utc')
     ORDER BY TABLE_NAME,COLUMN_NAME;"
 }
+native_detector() {
+    (cd "$GLPI"; sudo -u www-data php -r '
+require "vendor/autoload.php";
+$GLOBALS["kernel"] = new \Glpi\Kernel\Kernel();
+$GLOBALS["kernel"]->boot();
+global $DB;
+$tables = [];
+foreach ($DB->getTzIncompatibleTables(false) as $row) {
+    $tables[] = $row["TABLE_NAME"];
+}
+sort($tables);
+echo json_encode($tables, JSON_THROW_ON_ERROR), PHP_EOL;
+')
+}
 check_isolation() {
     [[ $(systemctl is-active cron || true) = inactive ]]
     ! pgrep -af '[p]hp.*(front/cron.php|task:run|scheduledsendpublish)' > "$EVIDENCE/active-workers.txt"
@@ -93,6 +107,7 @@ tar -tzf "$EVIDENCE/runtime-111.tar.gz" > "$EVIDENCE/backup-runtime-files.txt"
 (cd "$EVIDENCE"; sha256sum glpi_lab.sql.gz runtime-111.tar.gz > backups.sha256; sha256sum -c backups.sha256)
 dump_data | sha256sum > "$EVIDENCE/before-data.sha256"
 columns > "$EVIDENCE/before-columns.tsv"
+native_detector > "$EVIDENCE/before-native-detector.json"
 [[ $(awk -F '\t' 'NR>1 && $3=="datetime"{n++} END{print n+0}' "$EVIDENCE/before-columns.tsv") = 7 ]]
 snapshot_settings > "$EVIDENCE/before-settings.tsv"
 record BACKUP PASS 'Respaldo de base y runtime; digests de datos y configuracion.'
@@ -116,6 +131,15 @@ dump_data | sha256sum > "$EVIDENCE/after-data.sha256"
 cmp "$EVIDENCE/before-data.sha256" "$EVIDENCE/after-data.sha256"
 snapshot_settings > "$EVIDENCE/after-settings.tsv"
 cmp "$EVIDENCE/before-settings.tsv" "$EVIDENCE/after-settings.tsv"
+native_detector > "$EVIDENCE/after-native-detector.json"
+python3 - "$EVIDENCE" <<'PYTHON'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+target = {"glpi_plugin_scheduledsend_messages", "glpi_plugin_scheduledsend_events"}
+before = set(json.loads((root/'before-native-detector.json').read_text()))
+after = set(json.loads((root/'after-native-detector.json').read_text()))
+assert target <= before and after == before - target, (before, after)
+PYTHON
 record MIGRATION PASS '7 TIMESTAMP exactos; datos UTC, derechos, cron y ajustes conservados.'
 phase=IDEMPOTENCE
 console plugin:install scheduledsend --username=glpi --force | tee "$EVIDENCE/reinstall.txt"
