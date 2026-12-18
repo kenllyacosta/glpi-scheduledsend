@@ -1,15 +1,11 @@
-# Capture real screenshots for the plugin catalog
+# Catalog screenshots — reviewed laboratory evidence
 
-Use an isolated GLPI 12.0.3 laboratory with the exact candidate package, synthetic users, entities and records, and Mailpit. Use the native browser, not a recreated interface. Capture PNG files with readable UI and consistent size (e.g. 1440×900). No real customer names, addresses, private content, tokens, browser profile or production host/IP. Crop or redact incidental sensitive details, not the functionality.
+The following real screenshots were provided by the maintainer, reviewed for synthetic QA identifiers and absence of passwords, addresses and customer content, then converted from WebP to PNG without changing the displayed UI.
 
-| File | Evidence |
-|---|---|
-| ticket-scheduling.png | Ticket scheduling tab, public/ITIL type, date/time and native editor |
-| change-scheduling.png | Change scheduling and visible parent type |
-| native-mentions.png | Real TinyMCE @ suggestion popup and selected synthetic recipient |
-| approval-request.png | Scheduled individual approval form and selector |
-| entity-settings.png | Authorized configuration and scheduler status |
-| reports-audit.png | Metadata-only report and audit without private content |
-| installed-plugin.png | Native logo, source link and configuration wrench; test both links |
+- [Ticket scheduling](../catalog/screenshots/ticket-scheduling.png)
+- [Change scheduling](../catalog/screenshots/change-scheduling.png)
+- [Native TinyMCE mention suggestions](../catalog/screenshots/native-mentions.png)
 
-Save reviewed images in catalog/screenshots/ and add their public raw URLs to the descriptor according to the GLPI catalog schema. Verify each actual URL/PNG after merge. Do not publish placeholder screenshot URLs. These images have not yet been captured.
+The mention image shows the actual suggestions; public follow-up, task and solution delivery alone supports mentions. The maintainer confirmed keyboard insertion in both object types. The screenshots illustrate the verified candidate UI, unchanged except for the stable version promotion. Do not treat the visible private dropdown in the mention image as permission to submit a private mention.
+
+Additional images of the installed plugin, entity administration, approval-specific layout, cron and reports are not included as public catalog evidence. Use a synthetic lab, exact version, and sanitized real PNG captures for future additions; never expose production data or internal operational details.

@@ -59,3 +59,9 @@ for version in xml.findall("versions/version"):
     package_zip = fetch(url.removesuffix(".tar.gz") + ".zip")
     assert hashlib.sha256(package_zip).hexdigest() == expected[name + ".zip"]
     print("PASS published stable archive, layout, version, ZIP/TAR checksums:", number)
+
+for screenshot in xml.findall("screenshots/screenshot"):
+    url = (screenshot.text or "").strip()
+    data = fetch(url)
+    assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "invalid screenshot PNG"
+    print("PASS public screenshot:", url)
