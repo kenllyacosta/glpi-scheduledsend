@@ -19,9 +19,18 @@ def version_tuple(value):
 
 latest = root.findtext("versions/version/num")
 if "-" in canonical:
+    assert not (catalog_dir / "pending-release.txt").exists()
     assert version_tuple(latest) < version_tuple(canonical.split("-", 1)[0])
 else:
-    assert latest == canonical
+    # An explicit, one-version promotion marker permits keeping the previous
+    # verified stable listing until the new public archives actually exist.
+    pending = catalog_dir / "pending-release.txt"
+    if pending.exists():
+        assert pending.read_text() == "1.1.1\n"
+        assert canonical == "1.1.1" and latest == "1.1.0"
+        print("REVIEW: pending catalog switch after public v1.1.1 release")
+    else:
+        assert latest == canonical
 assert root.tag == "root"
 assert root.findtext("name") == "ScheduledSend"
 assert root.findtext("key") == "scheduledsend"
