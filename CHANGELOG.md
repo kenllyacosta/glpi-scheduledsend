@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2-rc.1 — laboratory candidate
+
+- Convert exactly seven plugin-owned UTC DATETIME columns to TIMESTAMP using native GLPI Migration.
+- Reject unsupported historical values before timestamp DDL; verify full ordered rows before and after conversion.
+- Keep plugin reads, due/retry comparisons, writes and reports in UTC without modifying GLPI/PHP user timezone.
+- Preserve existing IDs, nullability, indexes, rights, entity settings and cron configuration.
+- Require strict SQL mode and explicit timestamp defaults. One-year scheduling remains subject to the conservative 2038 limit.
+- Native CI and isolated laboratory acceptance required; no stable tag or catalog promotion yet.
+
 ## 1.1.1
 
 - Native installed-plugin logo and matching vector/catalog assets; include the root PNG in both verified distribution archives and the runtime manifest.

@@ -40,6 +40,17 @@ namespace GlpiPlugin\Scheduledsend {
             return (object)['type' => $ref->type, 'fields' => ['entities_id' => $ref->id === 14 ? 2 : 0]];
         }
     }
+    // Real session conversion is covered by the native MariaDB migration job.
+    final class UtcDatabase
+    {
+        public static function rows(array $criteria): array
+        {
+            global $DB;
+            return iterator_to_array((function () use ($DB, $criteria) {
+                yield from $DB->request($criteria);
+            })(), false);
+        }
+    }
     final class Repository
     {
         public const TABLE = 'messages';

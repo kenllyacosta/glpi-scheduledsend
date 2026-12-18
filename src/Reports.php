@@ -67,7 +67,6 @@ final class Reports
         if (!$entities) {
             return [];
         }
-        global $DB;
         $owner = Access::user();
         $all = $filters['scope'] === 'all';
         $where = ReportFilter::criteria($filters, $entities, $owner, $all);
@@ -81,7 +80,7 @@ final class Reports
             }
             $count = 0;
             foreach (
-                $DB->request([
+                UtcDatabase::rows([
                 'FROM' => Repository::TABLE,
                 'SELECT' => self::SEND_COLUMNS,
                 'WHERE' => $batchWhere,
@@ -188,7 +187,6 @@ final class Reports
         if (!$index) {
             return [];
         }
-        global $DB;
         $events = [];
         foreach (array_chunk(array_keys($index), self::BATCH) as $ids) {
             $cursor = null;
@@ -199,7 +197,7 @@ final class Reports
                 }
                 $count = 0;
                 foreach (
-                    $DB->request([
+                    UtcDatabase::rows([
                     'FROM' => Repository::AUDIT,
                     'SELECT' => self::EVENT_COLUMNS,
                     'WHERE' => $where,

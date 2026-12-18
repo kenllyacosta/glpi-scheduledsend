@@ -64,6 +64,7 @@ foreach (['<p>&nbsp;</p>', '<img src="https://example.org/pixel.png">', '<p>Hi<s
     rejects(fn()=>Content::sanitize($value), 'reject rich text '.$index);
 }
 check(Content::editorValue(['body_format'=>'html','body'=>base64_encode('<p><b>Hola</b></p>')]), '<p><b>Hola</b></p>', 'HTML survives stored payload');
+rejects(fn() => Policy::due('2038-01-20T12:00', new DateTimeImmutable('2038-01-01', new DateTimeZone('UTC')), 'UTC'), 'timestamp upper bound');
 $ddl = implode("\n", Repository::migrationFields());
 check(str_contains($ddl, "DEFAULT 'text'"), true, 'legacy default');
 check(str_contains($ddl, "DEFAULT 'America/Santo_Domingo'"), true, 'legacy time zone');

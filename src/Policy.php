@@ -56,7 +56,11 @@ final class Policy
                 }
             }
         }
-        return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $utc = $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        if ($utc > '2038-01-19 03:14:07') {
+            throw new InvalidArgumentException('Date exceeds supported timestamp range.');
+        }
+        return $utc;
     }
     public static function local(string $utc, string $zone = self::ZONE): string
     {
@@ -140,7 +144,8 @@ final class Policy
             return null;
         }
         $now = ($now ?? new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('UTC'));
-        return $now->modify('+' . $options['retry_delay'] . ' seconds')->format('Y-m-d H:i:s');
+        $retry = $now->modify('+' . $options['retry_delay'] . ' seconds')->format('Y-m-d H:i:s');
+        return $retry <= '2038-01-19 03:14:07' ? $retry : null;
     }
 
     public static function permits(string $from, string $to): bool

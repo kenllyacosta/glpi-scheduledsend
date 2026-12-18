@@ -14,6 +14,7 @@ allowed = {
     "src/EntitySettings.php": Counter({"doQuery": 1}),
     "src/Repository.php": Counter({"doQuery": 1}),
     "src/Mentions.php": Counter({"doQuery": 1}),
+    "src/UtcDatabase.php": Counter({"doQuery": 2}),
 }
 # The checks are scoped to PHP runtime, not native tests or dev tools.
 files = [root / "hook.php", root / "setup.php", *sorted((root / "src").rglob("*.php"))]
@@ -33,6 +34,7 @@ repo = (root / "src/Repository.php").read_text()
 assert "new \\Migration(" in repo and "->addField(" in repo and "->addKey(" in repo
 assert "->executeMigration(" in repo
 assert "FOR UPDATE" in repo and "FOR UPDATE" in (root / "src/Mentions.php").read_text()
-print("PASS runtime database entry-point allowlist; native additive migrations")
+print("PASS runtime database entry-point allowlist; native additive and timestamp migrations")
 print("REVIEW: 3 static CREATE statements (2 from schema(), 1 entity settings);")
+print("REVIEW: 2 session-only UTC read/set entry points; native GLPI timezone setter also mutates PHP/user state.")
 print("REVIEW: 2 scoped transactional locking SELECTs; GLPI native locking API review outstanding.")

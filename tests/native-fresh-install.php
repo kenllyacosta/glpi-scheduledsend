@@ -68,3 +68,11 @@ $task = array_values($tasks)[0];
 freshCheck((int)$task['mode'] === \CronTask::MODE_EXTERNAL && (int)$task['state'] === \CronTask::STATE_WAITING, 'scheduled CLI mode');
 freshCheck((int)$task['frequency'] === 60 && (int)$task['param'] === 20, 'frequency 60, batch 20');
 freshCheck((int)$task['hourmin'] === 0 && (int)$task['hourmax'] === 24, 'full native execution window');
+
+foreach (\GlpiPlugin\Scheduledsend\TimestampMigration::COLUMNS as $table => $columns) {
+    foreach ($columns as $column => $nullable) {
+        $field = $DB->getField($table, $column, false);
+        freshCheck($field['Type'] === 'timestamp' && $field['Null'] === ($nullable ? 'YES' : 'NO')
+            && $field['Default'] === null && $field['Extra'] === '', 'fresh timestamp ' . $column);
+    }
+}

@@ -19,6 +19,18 @@ const UPDATE = 2;
 const CREATE = 4;
 const DELETE = 8;
 
+// The native integration job exercises the actual DDL and session preflight.
+final class InstallUtcDatabase
+{
+    public static function assertCompatible(): void {}
+}
+final class InstallTimestampMigration
+{
+    public static function migrate(): bool { return true; }
+}
+class_alias(InstallUtcDatabase::class, \GlpiPlugin\Scheduledsend\UtcDatabase::class);
+class_alias(InstallTimestampMigration::class, \GlpiPlugin\Scheduledsend\TimestampMigration::class);
+
 final class InstallDatabase
 {
     public array $tables = [];
