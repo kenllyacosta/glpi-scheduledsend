@@ -1,6 +1,6 @@
-# Targeted candidate acceptance — 1.1.1-rc.1
+# Final QA acceptance — ScheduledSend v1.1.1
 
-The stable v1.1.0 QA evidence is retained in QA-1.1.0-FINAL.md; it is not a new test run against this candidate. Record actual Actions run IDs and native lab evidence before promoting 1.1.1. No production deployment is requested.
+The stable v1.1.0 QA evidence is retained in QA-1.1.0-FINAL.md; it is not a new test run against this candidate. The original candidate plan and results are retained below, followed by the final release decision. Production deployment is a separate controlled operation.
 
 ## Automated gates
 
@@ -42,3 +42,25 @@ Candidate commit: `8d9c74d4016f80a896de341347bc175d1c140b1a`. The maintainer sup
 The earlier assertion “No unique validation_answer for original author” stopped the Ticket suite after its native control. The continuation compared actual native role-based notification behavior, preserved and delivered only the two original synthetic queue records, and verified new authenticated native/scheduled approvals and exact notification parity. The failure remains historical evidence, not an unconditional notification-recipient rule.
 
 Overall `QA-111-FUNCTIONAL=PASS`; this does not waive the remaining manual acceptance and external review gates. Do not include raw laboratory logs or backups in the public repository or catalog.
+
+## Final acceptance for v1.1.1 — 2026-12-17 (America/Santo_Domingo)
+
+**Decision: accepted for stable release, subject to all mandatory Actions gates passing on the final main commit.** The maintainer expressly approved stable publication and use of previous passing evidence for unchanged components, with the limitations below. This is not an external Marketplace approval or evidence of a production deployment.
+
+| Final acceptance control | Result and source |
+|---|---|
+| Ticket and Change native visual mentions | PASS, maintainer confirmation of keyboard selection in both objects; the supplied Ticket #125 screenshot shows the real TinyMCE suggestions, restricted to the two active synthetic participants. No real data is included. |
+| Visual QA fixture verification and cleanup | PASS (maintainer attestation of both `check` and `cleanup`; raw logs retained in lab, not independently fetched). |
+| Ticket and Change scheduling forms | PASS, maintainer-provided screenshots of both native contexts. |
+| Cron configuration | Observed Scheduled/CLI, 60-second frequency and zero consecutive errors in lab screenshot and SQL output; previously approved permanent cron test on RC2. The candidate's named daemon cron was executed successfully. |
+| Configuration link and homepage | PASS for authenticated configuration endpoint (303, destination 200, unauthorized requester 403) and native homepage metadata in candidate automated QA. Installed-plugin screenshot illustrates the former v1.1.0 branding; not proof of the v1.1.1 card. Candidate logo file and homepage checks passed. |
+| Bidirectional typed-token isolation | Candidate Ticket-to-Change PASS; reverse direction not repeated. Accepted prior RC2-close evidence (both HMAC directions 403, four positive cases, nine mutation checks and unchanged data/queue) for unchanged typing and authorization code. |
+| Recovery, restore, global cron, concurrency, attachments, reporting and calendars | Prior RC2 evidence retained and accepted for unchanged paths (including maintainer-attested isolated clone restore and global cron). No claim that the candidate reran these tests. Candidate-specific full clone restore not rerun; require a verified backup and controlled deployment. |
+| Migration and install | Candidate upgrade/reinstall evidence passed. Native migration and fresh-install jobs passed in [PR #11 run #57](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50192531153) using disposable GLPI/MariaDB; real restore of a v1.1.1 production backup not claimed. |
+| Static and packaging gates | [PR #11 run #57](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50192531153): checks 8.3/8.4, quality, native migration, native fresh install, package all PASS; release intentionally skipped on PR. [Technical review #12](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50192531122): both jobs PASS. A new mandatory CI run is required after this documentation commit. |
+
+The candidate-to-stable runtime comparison changes only the version constant in setup.php and its manifest entry. The prior RC2-to-candidate comparison changes native migration definitions/installer and plugin metadata/configuration integration; the typed-token, authorization and Worker paths are unchanged. Migration changes are covered by native migration, fresh-install and upgrade/reinstall verification; they are not represented as a new clone-restore test.
+
+**Remaining external/operational items:** final stable release verification, catalog listing and Teclib technical review (including the two documented transaction locking reads), and separate controlled production upgrade. Keep evidence and credentials private. Never uninstall to upgrade or force a retry of an uncertain delivery.
+
+Acceptance: **QA closed for stable promotion with documented inherited evidence and limited retest scope**. Earlier pending entries above describe the status at the time of those runs; the final disposition is this section.
