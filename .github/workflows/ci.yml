@@ -172,14 +172,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           promote=false
-          if [[ "$GITHUB_EVENT_NAME" = push && "$GITHUB_REF" = refs/heads/main && "$VERSION" = 1.1.1 && "$GITHUB_REPOSITORY" = kenllyacosta/glpi-scheduledsend ]]; then
+          if [[ "$GITHUB_EVENT_NAME" = push && "$GITHUB_REF" = refs/heads/main && "$VERSION" = 1.1.2 && "$GITHUB_REPOSITORY" = kenllyacosta/glpi-scheduledsend ]]; then
             [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
             git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"
             previous=$(git show "$BEFORE:setup.php" | grep '^const PLUGIN_SCHEDULEDSEND_VERSION = ')
-            if [[ "$previous" = "const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.1-rc.1';" ]]; then
+            if [[ "$previous" = "const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.2-rc.1';" ]]; then
               promote=true
             else
-              test "$previous" = "const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.1';"
+              test "$previous" = "const PLUGIN_SCHEDULEDSEND_VERSION = '1.1.2';"
               echo 'Stable version unchanged: no new publication or tag modification.'
             fi
           fi
@@ -196,14 +196,14 @@ jobs:
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       github.repository == 'kenllyacosta/glpi-scheduledsend' &&
-      needs.package.outputs.version == '1.1.1' &&
+      needs.package.outputs.version == '1.1.2' &&
       needs.package.outputs.promote == 'true'
     needs: [checks, quality, native-migration, native-fresh-install, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: publish-scheduledsend-v1.1.1
+      group: publish-scheduledsend-v1.1.2
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -216,15 +216,15 @@ jobs:
       - name: Revalidate approved commit and downloaded artifact
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python3 tools/validate-package.py "$RUNNER_TEMP/scheduledsend-package" --expected-version 1.1.1
-      - name: Publish exact v1.1.1 stable release without overwriting any tag or asset
+          python3 tools/validate-package.py "$RUNNER_TEMP/scheduledsend-package" --expected-version 1.1.2
+      - name: Publish exact v1.1.2 stable release without overwriting any tag or asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
           shopt -s inherit_errexit
-          TAG=v1.1.1
-          NAME=scheduledsend-1.1.1
+          TAG=v1.1.2
+          NAME=scheduledsend-1.1.2
           ASSETS="$RUNNER_TEMP/scheduledsend-package"
           REPO="$GITHUB_REPOSITORY"
           test "$GITHUB_EVENT_NAME" = push
@@ -265,7 +265,7 @@ jobs:
             ' <<< "$meta" >/dev/null
             downloaded=$(mktemp -d)
             gh release download "$TAG" --repo "$REPO" --pattern "$NAME.*" --dir "$downloaded"
-            python3 tools/validate-package.py "$downloaded" --expected-version 1.1.1
+            python3 tools/validate-package.py "$downloaded" --expected-version 1.1.2
             for file in "$NAME.zip" "$NAME.tar.gz" "$NAME.sha256"; do
               cmp "$ASSETS/$file" "$downloaded/$file"
             done
@@ -295,6 +295,6 @@ jobs:
           fi
           test "$(tag_commit)" = "$GITHUB_SHA"
           gh release create "$TAG" --repo "$REPO" --verify-tag --target "$GITHUB_SHA" \
-            --title "ScheduledSend v1.1.1" --notes-file RELEASE-NOTES.md --latest \
+            --title "ScheduledSend v1.1.2" --notes-file RELEASE-NOTES.md --latest \
             "$ASSETS/$NAME.zip" "$ASSETS/$NAME.tar.gz" "$ASSETS/$NAME.sha256"
           verify_existing_release

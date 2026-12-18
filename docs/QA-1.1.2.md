@@ -1,9 +1,28 @@
-# ScheduledSend 1.1.2-rc.1 — acceptance gate
+# ScheduledSend 1.1.2 — QA closure (2026-12-18)
 
-**Status:** pending native GitHub Actions and ASOTECH isolated LAB validation.
-Keep 1.1.1 stable and the community catalog unchanged until acceptance.
+**Decision:** automated candidate acceptance passed; owner directed stable promotion after disclosure of outstanding and historical-only controls. This is a scoped release decision, not an assertion that all manual or recovery scenarios passed on this candidate.
 
-## Scope and risk
+Candidate: `82e2663ea35c08ffd958d1bc9dc82ba348326d94`, [PR #12](https://github.com/kenllyacosta/glpi-scheduledsend/pull/12). Native [CI #67](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50213527095) and [Marketplace technical review #22](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50213527066) succeeded. Marketplace technical review is not listing approval.
+
+| Evidence | Result |
+| --- | --- |
+| LAB migration and native reinstall: exactly seven TIMESTAMP fields; UTC row digests, nullability/defaults, settings and native detector | PASS |
+| Verified full SQL/runtime backup and manifests; unchanged historical rows/settings | PASS |
+| Runtime repair and continued QA; historical failed runs retained, candidate hashes unchanged | PASS |
+| Ticket and Change HTTP config 303/200/403, ACL, mentions, tasks, solutions, approval requests and authenticated answers | PASS |
+| SQL session UTC parity before/after due across five zones; DST, ambiguous/nonexistent time and 2038 policy | PASS |
+| Real named GLPI publication action after due, no early delivery, Mailpit exact native parity, repeats without duplicates | PASS |
+| CSV/audit filters, synthetic-user cleanup, historical data and evidence integrity | PASS |
+| Ticket → Change cross-type token rejected with 403 and no writes | PASS |
+| Change → Ticket cross-type token | PENDING — no safe homonymous fixture; RC2 bidirectional evidence historical only |
+| UI local time/time zone, TinyMCE keyboard/autocomplete | PENDING — no new manual observation supplied |
+| General scheduler, fault/race, attachments/calendar, clone restore | NOT-REPEATED — prior releases' scoped evidence only |
+
+Migration evidence: `scheduledsend-qa-112.GzKrWF`. Continuation verifies earlier failed functional `scheduledsend-qa-112-functional.3z49x9`, Ticket `scheduledsend-qa-112-type.hMXIwf`, repair `scheduledsend-qa-112-repair.Epbf1Z`. Consolidated and Ticket/Change SHA256SUMS checks were all OK in the operator transcript (private transcript SHA-256 `a250725df24e8f5b39487fba260ed9dfdadd00b20d94c8fabbc496086df63278`). No database dump, personal information or private log is published. General cron stayed paused; named action used --force only after due for two waves (plus repetitions). No test of permanent scheduler recovery or simulated partial DDL interruption was repeated. The verified backup and code/schema recovery procedure remain mandatory.
+
+Stable promotion changes version metadata, runtime manifest, release gate, catalog transition marker and documentation only. Functional PHP apart from the version constant is unchanged. Verify the stable archive on staging before production. Production is not part of this QA closure.
+
+## Original candidate acceptance procedure (retained)
 
 The seven previously detected DATETIME columns are the six UTC fields in
 glpi_plugin_scheduledsend_messages and at_utc in glpi_plugin_scheduledsend_events.
