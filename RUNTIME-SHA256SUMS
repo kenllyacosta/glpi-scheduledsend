@@ -1,7 +1,7 @@
 aa1d5faa75ea95506a8a1ae28873e3bcb846ad83e899a6885a6c7d83441c65be  ./hook.php
 63de7e24b5d77a5b33bc91cda13cb3d1ee79c714902a26bd214097c1fc8e881c  ./logo.png
 a80ad623c63c277b48a4ce46c41789f2de627af793ef10ef1712a4c754bf5a28  ./public/js/schedule.js
-36bc17e7fae78dfddc6a65a9bc31aa84bdd1ff71f0b9209c3a3b233579308548  ./setup.php
+d2fda3d3ad2f7113567cdf7471aff1f0ac0db05c513e05e1bba7dd4f6abe58fe  ./setup.php
 54db68f655efd32cd5a990f4e8cb73c560b6e3247831e12469d125cb9fdf987c  ./src/Access.php
 910cb9c5bac5aeb8ed1f09f96a83ccddb85b93d05ce85c1a4a81d46f3d527757  ./src/Attachments.php
 9ffab7ecc0445447675a29f68d4f5622e1cbf45b084a8fb18c6b1205572fd48c  ./src/CalendarSchedule.php
