@@ -11,13 +11,13 @@
 [![Issues](https://img.shields.io/github/issues/kenllyacosta/glpi-scheduledsend)](https://github.com/kenllyacosta/glpi-scheduledsend/issues)
 [![Stars](https://img.shields.io/github/stars/kenllyacosta/glpi-scheduledsend?style=flat)](https://github.com/kenllyacosta/glpi-scheduledsend/stargazers)
 
-**Version 1.1.2 · ASOTECH** — [verified releases](https://github.com/kenllyacosta/glpi-scheduledsend/releases). Publication is gated by GitHub Actions; Marketplace approval is separate.
+**Version 1.2.0 · ASOTECH** — [verified releases](https://github.com/kenllyacosta/glpi-scheduledsend/releases). Publication is gated by GitHub Actions; Marketplace approval is separate.
 
 Schedule ticket and change follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
 
 ## Compatibility and status
 
-Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. PHP 8.3/8.4 are covered by isolated CI checks; native integration was exercised on the stated laboratory stack. See the [1.1.2 QA closure](docs/QA-1.1.2.md), [1.1.1 candidate QA](docs/QA-1.1.1.md) and [historical final QA summary](docs/QA-1.1.0-FINAL.md) for the RC2 regression, operator attestations, limitations and final-package checks. No broader GLPI/PHP/database compatibility or Marketplace approval is implied.
+Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. PHP 8.3/8.4 are covered by isolated CI checks; native integration was exercised on the stated laboratory stack. See the [1.2.0 release gate](docs/RELEASE-GATE-1.2.0.md), [1.2.0 candidate QA](docs/QA-1.2.0-rc.1.md), [1.1.2 QA closure](docs/QA-1.1.2.md), [1.1.1 candidate QA](docs/QA-1.1.1.md) and [historical final QA summary](docs/QA-1.1.0-FINAL.md) for the RC2 regression, operator attestations, limitations and final-package checks. No broader GLPI/PHP/database compatibility or Marketplace approval is implied.
 
 - Public/private follow-ups and tasks, public solutions, and scheduled individual approval requests; IANA time zones and optional native work calendars.
 - Native rich-text @mentions for public content and existing eligible direct ticket/change actors, with server-side authorization checks.
@@ -27,7 +27,7 @@ Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. PHP 
 - Optional public attachments (disabled by default; local ClamAV mandatory, at most two files of 1 MiB each). Private attachments, inline images and replacement of pending files are not supported.
 - Additive upgrade from 0.1.1; native editor and English/Spanish/French interface labels.
 
-See [release notes](RELEASE-NOTES.md) and [final QA summary](docs/QA-1.1.0-FINAL.md). The installed plugin list includes a repository link and a configuration link to the active entity when authorized. Verify the exact final artifact on staging before controlled production rollout; there is no separate entity toggle by publication type. Never run fault-injection tests in production.
+See [release notes](RELEASE-NOTES.md) and the [release gate](docs/RELEASE-GATE-1.2.0.md). The installed plugin list includes a repository link and a configuration link to the active entity when authorized. Verify the exact final artifact on staging before controlled production rollout; there is no separate entity toggle by publication type. Never run fault-injection tests in production.
 
 ## Installation
 
@@ -35,7 +35,7 @@ For stable use, download a [release asset](https://github.com/kenllyacosta/glpi-
 
 ## Español
 
-ScheduledSend permite programar seguimientos, tareas, soluciones y solicitudes de aprobación de tickets y cambios en GLPI 12.0.3. La versión 1.1.2 conserva los permisos del Super-Admin y la acción automática en instalaciones nuevas. Mantiene configuración por entidad, calendario laboral, texto enriquecido, reintentos conservadores, auditoría y reportes. No se modifica el núcleo de GLPI. Consulta la [instalación paso a paso](docs/INSTALLATION.md), las [notas de versión](RELEASE-NOTES.md) y la [guía de administración](docs/ADMIN-GUIDE.md). Revisa las limitaciones y valida el paquete final en un entorno aislado antes de ampliar el uso en producción. Marketplace todavía requiere aprobación externa.
+ScheduledSend permite programar seguimientos, tareas, soluciones y solicitudes de aprobación de tickets y cambios en GLPI 12.0.3. La versión 1.2.0 reorganiza los formularios y añade un portal de configuración con acceso según permisos; conserva los permisos del Super-Admin y la acción automática en instalaciones nuevas. Mantiene configuración por entidad, calendario laboral, texto enriquecido, reintentos conservadores, auditoría y reportes. No se modifica el núcleo de GLPI. Consulta la [instalación paso a paso](docs/INSTALLATION.md), las [notas de versión](RELEASE-NOTES.md) y la [guía de administración](docs/ADMIN-GUIDE.md). Revisa las limitaciones y valida el paquete final en un entorno aislado antes de ampliar el uso en producción. Marketplace todavía requiere aprobación externa.
 
 ## Development and security
 
