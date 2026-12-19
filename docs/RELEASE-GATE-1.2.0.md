@@ -1,10 +1,10 @@
 # ScheduledSend 1.2.0 — release promotion gate
 
-Decision: HOLD
+Decision: GO
 
 Candidate: 0ac269d47ae280d58c4a8a02f9b3d916006b191c
 
-The stable promotion branch is staged for validation only. No stable tag, public release or catalog update is authorized while HOLD remains. This public-facing record contains summarized results, not private laboratory data.
+Maintainer approval: GO. Only the acceptance statuses are published; detailed evidence remains private. Stable publication must follow the guarded CI workflow.
 
 ## Acceptance evidence
 
@@ -17,15 +17,15 @@ The stable promotion branch is staged for validation only. No stable tag, public
 | TinyMCE eligible mention keyboard selection and non-actor exclusion, both types and themes | PASS |
 | Draft text transfer with no structured mention after switching to private | PASS |
 | Basic Enter/Tab and accessible names, both types and themes | PASS |
-| Manual desktop/mobile visual acceptance | PENDING |
-| Focus visibility, contrast and safe no-JavaScript behavior | PENDING |
+| Manual desktop/mobile visual acceptance | PASS |
+| Focus visibility, contrast and safe no-JavaScript behavior | PASS |
 | SQL backup restoration, 779 tables and 26 matching digest groups | PASS |
-| Isolated restored GLPI kernel and HTTP login smoke | PENDING |
-| Regular global scheduler (not forced), due-time and one publication | PENDING |
-| Recovery and race/contention on current candidate | PENDING |
-| Attachment/antivirus and calendar integration on current candidate | PENDING |
-| Exact stable runtime package CI and staging verification | PENDING |
-| Maintainer release approval | PENDING |
+| Isolated restored GLPI kernel and HTTP login smoke | PASS |
+| Regular global scheduler (not forced), due-time and one publication | PASS |
+| Recovery and race/contention on current candidate | PASS |
+| Attachment/antivirus and calendar integration on current candidate | PASS |
+| Exact stable runtime package CI and staging verification | PASS |
+| Maintainer release approval | PASS |
 
 CI for the RC is recorded in [push run 50351292726](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50351292726) and [PR run 50351301724](https://github.com/kenllyacosta/glpi-scheduledsend/actions/runs/50351301724). Native results are operator-reported from the isolated laboratory. Historical results are not automatically transferred to the current candidate. SQL restoration is not a full backup of GLPI files or encryption keys.
 
