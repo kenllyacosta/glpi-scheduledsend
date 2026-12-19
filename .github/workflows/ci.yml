@@ -28,6 +28,8 @@ jobs:
         run: composer validate --no-check-publish && composer install --no-interaction --prefer-dist && composer audit
       - name: Business policy and isolated helper tests
         run: composer qa
+      - name: Schedule controls (isolated DOM contract)
+        run: node --check public/js/schedule.js && node --test tests/schedule-ui.cjs
       - name: Shell syntax
         run: |
           for f in tools/*.sh; do bash -n "$f"; done

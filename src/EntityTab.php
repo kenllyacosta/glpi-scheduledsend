@@ -30,14 +30,23 @@ final class EntityTab extends CommonDBTM
         if (!$item instanceof Entity || $withtemplate || !EntitySettings::canManage($item->getID())) {
             return false;
         }
+        TemplateRenderer::getInstance()->display('@scheduledsend/entity_settings.html.twig', self::settingsContext((int)$item->getID()));
+        return true;
+    }
+
+    public static function settingsContext(int $entityId, bool $portal = false): array
+    {
         global $CFG_GLPI;
-        TemplateRenderer::getInstance()->display('@scheduledsend/entity_settings.html.twig', [
-            'entity_id' => (int)$item->getID(),
-            'settings' => EntitySettings::forEntity($item->getID()),
+        if (!EntitySettings::canManage($entityId)) {
+            throw new \RuntimeException('Forbidden');
+        }
+        return [
+            'entity_id' => $entityId,
+            'settings' => EntitySettings::forEntity($entityId),
             'token' => Forms::token(),
             'action_url' => $CFG_GLPI['root_doc'] . '/plugins/scheduledsend/settings',
             'labels' => ReleaseLabels::settings(),
-        ]);
-        return true;
+            'portal' => $portal,
+        ];
     }
 }

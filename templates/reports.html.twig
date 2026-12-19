@@ -1,7 +1,6 @@
 {# SPDX-License-Identifier: GPL-3.0-or-later #}
 {% extends 'layout/page_skeleton.html.twig' %}
 {% set title = labels['ScheduledSend reports'] %}
-{% set menu = ['plugins', 'glpiplugin\\scheduledsend\\reportmenu'] %}
 
 {% macro group_table(rows, labels, group) %}
     <section class="card h-100">
@@ -31,8 +30,9 @@
 {% block content %}
 {% autoescape 'html' %}
 <div class="d-flex flex-column gap-3 mt-2 mb-4">
+    {% include '@scheduledsend/portal_nav.html.twig' %}
     <header class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <h1 class="h2 mb-0">{{ labels['ScheduledSend reports'] }}</h1>
+        <h2 class="h3 mb-0">{{ labels['ScheduledSend reports'] }}</h2>
         <div class="d-flex align-items-center gap-2">
             {% if allow_audit %}
                 <a class="btn {{ not audit ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ links.sends }}">

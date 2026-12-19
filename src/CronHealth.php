@@ -11,8 +11,16 @@ final class CronHealth
 {
     public static function render(): void
     {
+        $context = self::context();
+        if ($context !== null) {
+            TemplateRenderer::getInstance()->display('@scheduledsend/cron_health.html.twig', $context);
+        }
+    }
+
+    public static function context(): ?array
+    {
         if (!Access::admin()) {
-            return;
+            return null;
         }
         $task = new CronTask();
         $registered = $task->getFromDBbyName(Worker::class, 'scheduledsendpublish');
@@ -25,7 +33,7 @@ final class CronHealth
         $last = $fields['lastrun'] ?? null;
         $frequency = (int)($fields['frequency'] ?? 0);
         $stale = !$last || strtotime((string)$last) < time() - max(180, 3 * $frequency);
-        TemplateRenderer::getInstance()->display('@scheduledsend/cron_health.html.twig', [
+        return [
             'registered' => (bool)$registered,
             'title' => I18n::t('Cron status'),
             'unknown' => I18n::t('Not registered'),
@@ -39,6 +47,6 @@ final class CronHealth
                 I18n::t('Next run') => $fields['next_run'] ?? '—',
                 I18n::t('Frequency (seconds)') => $frequency,
             ],
-        ]);
+        ];
     }
 }

@@ -90,8 +90,12 @@ final class TicketTab extends CommonDBTM
             }
         }
 
+        global $CFG_GLPI;
         $keys = [
             'Schedule a publication', 'Message', 'Visibility', 'Private', 'Public',
+            'Scheduling', 'Advanced settings', 'Public only', 'Scheduling summary', 'Open ScheduledSend',
+            'The exact date is calculated by the server when you schedule.',
+            'Changing to a private message or approval removes mention links but retains their text.',
             'Time zone', 'Date and time', 'Quick schedule', 'Custom date and time',
             'In one hour', 'Tomorrow, 8:00 AM', 'Next weekday, 8:00 AM', 'Next business day opening',
             'Schedule send', 'Your scheduled sends', '25 most recent',
@@ -124,6 +128,7 @@ final class TicketTab extends CommonDBTM
 
         TemplateRenderer::getInstance()->display('@scheduledsend/ticket_tab.html.twig', [
             'action_url' => Forms::url(),
+            'portal_url' => $CFG_GLPI['root_doc'] . '/plugins/scheduledsend/config',
             'token' => Forms::token($ref),
             'create_nonce' => $canCreate ? Drafts::nonce($scope) : '',
             'ticket' => $ticketId, 'itemtype' => $ref->type, 'zones' => Forms::zoneChoices(),

@@ -28,6 +28,7 @@ ROOT_FILES = (
 DIRECTORY_SUFFIXES = {
     "src": (".php",),
     "templates": (".html.twig",),
+    "public": (".js",),
     "docs": (".md", ".sha256"),
 }
 VERSION_PATTERN = (
@@ -70,7 +71,7 @@ def runtime_manifest(files):
     expected = {
         name for name in files
         if name in ("setup.php", "hook.php", "logo.png")
-        or name.startswith(("src/", "templates/"))
+        or name.startswith(("src/", "templates/", "public/"))
     }
     seen = set()
     manifest = files["RUNTIME-SHA256SUMS"]
