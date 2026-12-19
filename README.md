@@ -11,7 +11,7 @@
 [![Issues](https://img.shields.io/github/issues/kenllyacosta/glpi-scheduledsend)](https://github.com/kenllyacosta/glpi-scheduledsend/issues)
 [![Stars](https://img.shields.io/github/stars/kenllyacosta/glpi-scheduledsend?style=flat)](https://github.com/kenllyacosta/glpi-scheduledsend/stargazers)
 
-**Version 1.2.0 · ASOTECH** — [verified releases](https://github.com/kenllyacosta/glpi-scheduledsend/releases). Publication is gated by GitHub Actions; Marketplace approval is separate.
+**Version 1.2.0 · ASOTECH** — [download the verified stable release](https://github.com/kenllyacosta/glpi-scheduledsend/releases/tag/v1.2.0). Release Gate: **GO**. Marketplace approval is separate.
 
 Schedule ticket and change follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
 
