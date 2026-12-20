@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Stable v1.2.0 release assets verified; listing requires GLPI review. -->
+<!-- Stable v1.2.1 release assets verified; listing requires GLPI review. -->
 <root>
   <name>ScheduledSend</name>
   <key>scheduledsend</key>
@@ -23,6 +23,11 @@
   <readme>https://raw.githubusercontent.com/kenllyacosta/glpi-scheduledsend/main/README.md</readme>
   <authors><author>ASOTECH</author></authors>
   <versions>
+    <version>
+      <num>1.2.1</num>
+      <compatibility>12.0.3</compatibility>
+      <download_url>https://github.com/kenllyacosta/glpi-scheduledsend/releases/download/v1.2.1/scheduledsend-1.2.1.tar.gz</download_url>
+    </version>
     <version>
       <num>1.2.0</num>
       <compatibility>12.0.3</compatibility>

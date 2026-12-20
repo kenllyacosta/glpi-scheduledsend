@@ -11,7 +11,7 @@
 [![Issues](https://img.shields.io/github/issues/kenllyacosta/glpi-scheduledsend)](https://github.com/kenllyacosta/glpi-scheduledsend/issues)
 [![Stars](https://img.shields.io/github/stars/kenllyacosta/glpi-scheduledsend?style=flat)](https://github.com/kenllyacosta/glpi-scheduledsend/stargazers)
 
-**Version 1.2.0 · ASOTECH** — [download the verified stable release](https://github.com/kenllyacosta/glpi-scheduledsend/releases/tag/v1.2.0). Release Gate: **GO**. Marketplace approval is separate.
+**Version 1.2.1 · ASOTECH** — [download the verified stable release](https://github.com/kenllyacosta/glpi-scheduledsend/releases/tag/v1.2.1). Release Gate: **GO**. Marketplace approval is separate.
 
 Schedule ticket and change follow-ups, tasks, solutions and approval requests for a future date using GLPI's native automatic actions, editor and business objects. No GLPI core changes.
 
@@ -27,7 +27,7 @@ Target: GLPI **12.0.3**, PHP **8.3** and MariaDB **10.11** on Ubuntu 24.04. PHP 
 - Optional public attachments (disabled by default; local ClamAV mandatory, at most two files of 1 MiB each). Private attachments, inline images and replacement of pending files are not supported.
 - Additive upgrade from 0.1.1; native editor and English/Spanish/French interface labels.
 
-See [release notes](RELEASE-NOTES.md) and the [release gate](docs/RELEASE-GATE-1.2.0.md). The installed plugin list includes a repository link and a configuration link to the active entity when authorized. Verify the exact final artifact on staging before controlled production rollout; there is no separate entity toggle by publication type. Never run fault-injection tests in production.
+See [release notes](RELEASE-NOTES.md) and the [release gate](docs/RELEASE-GATE-1.2.1.md). The installed plugin list includes a repository link and a configuration link to the active entity when authorized. Verify the exact final artifact on staging before controlled production rollout; there is no separate entity toggle by publication type. Never run fault-injection tests in production.
 
 ## Installation
 
