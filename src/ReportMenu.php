@@ -6,12 +6,12 @@ namespace GlpiPlugin\Scheduledsend;
 
 use CommonGLPI;
 
-/** Native menu specification; the controller repeats all access checks. */
+/** Legacy class retained for compatibility; reports are accessed through Portal. */
 final class ReportMenu extends CommonGLPI
 {
     public static function canView(): bool
     {
-        return Access::allowed(READ);
+        return false;
     }
 
     public static function getTypeName($nb = 0)
@@ -26,15 +26,6 @@ final class ReportMenu extends CommonGLPI
 
     public static function getMenuContent()
     {
-        if (!self::canView()) {
-            return false;
-        }
-        $page = '/plugins/scheduledsend/report';
-        return [
-            'title' => self::getMenuName(),
-            'page' => $page,
-            'icon' => self::getIcon(),
-            'links' => ['search' => $page],
-        ];
+        return false;
     }
 }

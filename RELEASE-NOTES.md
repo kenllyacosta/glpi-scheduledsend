@@ -1,16 +1,11 @@
-# ScheduledSend v1.2.0
+# ScheduledSend v1.2.1
 
-This release reorganizes scheduling and configuration while preserving GLPI's native publication, permission and UTC handling.
+This patch removes the legacy ScheduledSend reports entry from GLPI's left sidebar. Reports remain available in the Reports tab inside the plugin configuration portal, with the existing permissions, filters and CSV export.
 
-## What's new
+- Disable the legacy menu provider, including calls from older menu registrations.
+- Add regression coverage for the disabled sidebar and permission-aware internal reports tab.
+- No database migration or changes to scheduling, publication or profile rights.
 
-- Ticket and Change forms group content, scheduling and advanced options; controls adapt to the selected publication type and visibility.
-- Scheduling displays the selected preset or local date with its IANA timezone. The server still calculates the authoritative UTC due time. Task duration is shown in HH:MM:SS.
-- The configuration link opens a permission-aware portal with Configuration, Reports, Reconciliation and Cron status where authorized.
-- Native entity and profile tabs and legacy report/CSV URLs remain available. Settings and rights are grouped, and existing scheduled items have a collapsible detail view.
+Compatibility: GLPI 12.0.3 and PHP 8.3; isolated checks also cover PHP 8.4. Upgrade the existing plugin without uninstalling. If a previous sidebar entry remains cached, clear GLPI's cache and sign in again.
 
-## Compatibility, upgrade and safety
-
-Target: GLPI 12.0.3, PHP 8.3 and MariaDB 10.11. PHP 8.4 is covered by isolated CI checks; broader native compatibility is not claimed. No additional schema migration is intended when upgrading from 1.1.2; preserve the seven UTC TIMESTAMP columns, existing history, rights, entity settings and cron configuration. Use native installation/upgrade without uninstalling, verify backups, and test the exact published archives in an isolated instance before production.
-
-Download the ZIP or tar.gz and verify both archive hashes against the release SHA-256 manifest. See [installation](docs/INSTALLATION.md), [rollback](docs/ROLLBACK.md), [candidate QA](docs/QA-1.2.0-rc.1.md) and the [release gate](docs/RELEASE-GATE-1.2.0.md). GLPI Marketplace approval is a separate external process.
+Download the ZIP or tar.gz and verify it against the attached SHA-256 manifest. See [installation](docs/INSTALLATION.md) and [release gate](docs/RELEASE-GATE-1.2.1.md).

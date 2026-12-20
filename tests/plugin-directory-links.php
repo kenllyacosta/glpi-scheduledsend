@@ -88,6 +88,7 @@ namespace {
     use Symfony\Component\HttpFoundation\{Request, RedirectResponse};
 
     define('READ', 1);
+    class CommonGLPI {}
     class Plugin
     {
         public static bool $active = false;
@@ -119,6 +120,7 @@ namespace {
 
     require dirname(__DIR__) . '/setup.php';
     require dirname(__DIR__) . '/src/Portal.php';
+    require dirname(__DIR__) . '/src/ReportMenu.php';
     require dirname(__DIR__) . '/src/Controller/ConfigController.php';
     checkLink(plugin_version_scheduledsend()['homepage'] === 'https://github.com/kenllyacosta/glpi-scheduledsend', 'repository homepage');
     $PLUGIN_HOOKS = [];
@@ -129,6 +131,12 @@ namespace {
     checkLink($PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['scheduledsend'] === 'config', 'active configuration hook');
     checkLink($PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['scheduledsend'] === ['js/schedule.js'], 'native JS asset');
     checkLink(!isset($PLUGIN_HOOKS[Hooks::MENU_TOADD]['scheduledsend']), 'no plugin sidebar');
+    foreach ([false, true] as $read) {
+        Access::$read = $read;
+        checkLink(!\GlpiPlugin\Scheduledsend\ReportMenu::canView(), 'legacy sidebar disabled');
+        checkLink(\GlpiPlugin\Scheduledsend\ReportMenu::getMenuContent() === false, 'legacy sidebar has no menu content');
+        checkLink(isset(Portal::tabs(0)['reports']) === $read, 'internal reports tab follows read permission');
+    }
     $controller = new ConfigController();
     $route = (new \ReflectionMethod($controller, '__invoke'))->getAttributes();
     checkLink(count($route) === 1 && $route[0]->getArguments() === ['/config', 'name' => 'scheduledsend_config', 'methods' => ['GET']], 'read-only config route');

@@ -7,7 +7,7 @@ use GlpiPlugin\Scheduledsend\ProfileTab;
 use GlpiPlugin\Scheduledsend\RecoveryTab;
 use GlpiPlugin\Scheduledsend\EntityTab;
 
-const PLUGIN_SCHEDULEDSEND_VERSION = '1.2.0';
+const PLUGIN_SCHEDULEDSEND_VERSION = '1.2.1';
 function plugin_init_scheduledsend(): void
 {
     global $PLUGIN_HOOKS;

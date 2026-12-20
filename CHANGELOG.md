@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Disable the legacy report menu provider so it cannot recreate a sidebar entry; reports remain available in the plugin portal with their existing permissions.
+- Add regression coverage for the disabled legacy menu and permission-aware internal reports tab.
+
 ## 1.2.0
 
 - Reorganize Ticket and Change creation/edit forms by content, scheduling and advanced settings; conditional public visibility, duration, approver, attachments and mention editor.

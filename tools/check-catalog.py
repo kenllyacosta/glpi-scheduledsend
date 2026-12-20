@@ -26,9 +26,9 @@ else:
     # verified stable listing until the new public archives actually exist.
     pending = catalog_dir / "pending-release.txt"
     if pending.exists():
-        assert pending.read_text() == "1.2.0\n"
-        assert canonical == "1.2.0" and latest == "1.1.2"
-        print("REVIEW: pending catalog switch after public v1.2.0 release")
+        assert pending.read_text() == canonical + "\n"
+        assert (canonical, latest) in (("1.2.0", "1.1.2"), ("1.2.1", "1.2.0"))
+        print(f"REVIEW: pending catalog switch after public v{canonical} release")
     else:
         assert latest == canonical
 assert root.tag == "root"
